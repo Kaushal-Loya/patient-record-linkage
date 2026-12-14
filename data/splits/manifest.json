@@ -1,0 +1,12 @@
+{
+  "dev_pct": 10,
+  "records": {
+    "dev": 20059,
+    "test": 40405,
+    "train": 139536
+  },
+  "seed": 42,
+  "test_ids_sha256": "63cd4f6132ef451aaf7bfc69194b1b83df8ff83cf2132921dbe3d06240224688",
+  "test_pct": 20,
+  "unit": "household"
+}

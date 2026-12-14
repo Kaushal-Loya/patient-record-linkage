@@ -1,0 +1,423 @@
+"""Seeded synthetic patient-record generator.
+
+Creates households of people, then 1 to 4 records per person spread over four source
+systems (clinic, lab, pharmacy, insurer). Each source writes its own CSV layout, and noise
+is injected per record at documented rates (see NOISE_RATES and DATA.md).
+
+Outputs (all git-ignored, recreated by `make data`):
+  data/raw/<source>.csv   one file per source, source-specific columns and formats
+  data/truth.parquet      record_id -> entity_id, household_id, relation, noise tags
+
+The truth file is for evaluation only. No pipeline code reads it except evaluate/split/train.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import random
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from pathlib import Path
+
+import polars as pl
+from faker import Faker
+from faker.providers.address.en_IN import Provider as AddrProvider
+from faker.providers.person.en_IN import Provider as PersonProvider
+
+from prl.config import settings
+from prl.nicknames import NICK_BY_CANONICAL
+
+SOURCES = ("clinic", "lab", "pharmacy", "insurer")
+
+# Per-record noise probabilities. Documented in DATA.md; keep the two in sync.
+NOISE_RATES = {
+    "typo_first": 0.10,  # 1 to 2 character edits in the first name
+    "typo_last": 0.10,  # 1 to 2 character edits in the surname
+    "nickname": 0.25,  # nickname instead of the given name, among names that have one
+    "initial_first": 0.04,  # first name written as an initial ("R Sharma")
+    "swap_names": 0.04,  # first and last name swapped
+    "swap_day_month": 0.04,  # DD and MM swapped (only possible when day <= 12)
+    "dob_year_off": 0.02,  # birth year off by one
+    "missing_dob": 0.03,
+    "missing_phone": 0.15,
+    "old_phone": 0.20,  # a previous mobile number, among people who changed number (30%)
+    "missing_gender": 0.03,
+    "address_abbrev": 0.20,  # Road -> Rd, Street -> St, Nagar -> Ngr
+    "missing_address": 0.04,
+}
+
+# Extra common Indian first names (with nicknames) so nicknames occur at a realistic rate.
+EXTRA_MALE = [
+    "Venkatesh", "Rajesh", "Suresh", "Ramesh", "Srinivas", "Subramanian", "Vijay",
+    "Abhishek", "Rahul", "Amit", "Sanjay", "Manoj", "Deepak", "Anil", "Sunil", "Ravi",
+]
+EXTRA_FEMALE = [
+    "Lakshmi", "Priyanka", "Sunita", "Kavita", "Rekha", "Anita", "Geeta", "Seema",
+    "Pooja", "Divya", "Gayathri", "Madhavi", "Elizabeth", "Shivani", "Radhika", "Nandini",
+]
+COMMON_SURNAMES = [
+    "Kumar", "Sharma", "Singh", "Patel", "Reddy", "Nair", "Iyer", "Rao", "Gupta", "Das",
+    "Khan", "Joshi", "Menon", "Pillai", "Yadav", "Mishra",
+]
+TITLES = {"M": ["Mr.", "Shri"], "F": ["Mrs.", "Ms.", "Smt."]}
+ABBREV = {"Road": "Rd", "Street": "St", "Nagar": "Ngr", "Marg": "Mg", "Circle": "Cir"}
+
+
+@dataclass
+class Address:
+    house: str
+    street: str
+    city: str
+    state: str
+    pincode: str
+
+    def line(self) -> str:
+        return f"{self.house}, {self.street}"
+
+
+@dataclass
+class Person:
+    entity_id: str
+    household_id: str
+    relation: str  # head, spouse, child, twin, junior (shares parent's full name), single
+    first: str
+    last: str
+    gender: str
+    dob: date
+    phone: str
+    old_phone: str | None
+    member_id: str
+    address: Address
+    old_address: Address | None
+    moved_on: date | None
+    records: list[dict] = field(default_factory=list)
+
+
+class Generator:
+    def __init__(self, seed: int):
+        self.rng = random.Random(seed)
+        self.fake = Faker("en_IN")
+        self.fake.seed_instance(seed)
+        male = sorted(set(PersonProvider.first_names_male)) + EXTRA_MALE
+        female = sorted(set(PersonProvider.first_names_female)) + EXTRA_FEMALE
+        surnames = sorted(set(PersonProvider.last_names))
+        self.rng.shuffle(male)
+        self.rng.shuffle(female)
+        self.rng.shuffle(surnames)
+        # Zipf-like weights: a few names are very common, most are rare (as in real registers).
+        self.male = male
+        self.female = female
+        self.male_w = [1 / (i + 1) ** 0.8 for i in range(len(male))]
+        self.female_w = [1 / (i + 1) ** 0.8 for i in range(len(female))]
+        self.surnames = COMMON_SURNAMES + surnames
+        self.surname_w = [1 / (i + 1) ** 0.9 for i in range(len(self.surnames))]
+        self.cities = list(AddrProvider.cities)
+        self.states = list(AddrProvider.states)
+        self.street_suffix = ["Nagar", "Road", "Street", "Marg", "Circle", "Chowk", "Ganj"]
+        self._eid = 0
+        self._phones: set[str] = set()
+        self._members: set[str] = set()
+
+    # ----- people -------------------------------------------------------------------------
+    def _next_eid(self) -> str:
+        self._eid += 1
+        return f"E{self._eid:07d}"
+
+    def _first(self, gender: str) -> str:
+        if gender == "M":
+            return self.rng.choices(self.male, self.male_w)[0]
+        return self.rng.choices(self.female, self.female_w)[0]
+
+    def _surname(self) -> str:
+        return self.rng.choices(self.surnames, self.surname_w)[0]
+
+    def _phone(self) -> str:
+        while True:
+            p = str(self.rng.choice("6789")) + "".join(self.rng.choices("0123456789", k=9))
+            if p not in self._phones:
+                self._phones.add(p)
+                return p
+
+    def _member(self, policy_prefix: str) -> str:
+        while True:
+            m = policy_prefix + "".join(self.rng.choices("0123456789", k=4))
+            if m not in self._members:
+                self._members.add(m)
+                return m
+
+    def _address(self) -> Address:
+        street = f"{self.rng.choice(self.surnames)} {self.rng.choice(self.street_suffix)}"
+        house = self.rng.choice(["H.No. ", "", "Flat ", "#"]) + str(self.rng.randint(1, 999))
+        state = self.rng.choice(self.states)
+        return Address(house, street, self.rng.choice(self.cities), state,
+                       str(self.rng.randint(110001, 855999)))
+
+    def _dob(self, lo_age: int, hi_age: int) -> date:
+        today = date(2026, 1, 1)
+        days = self.rng.randint(lo_age * 365, hi_age * 365)
+        return today - timedelta(days=days)
+
+    def _person(self, hh: str, relation: str, first: str, last: str, gender: str, dob: date,
+                address: Address, policy: str, phone: str | None = None) -> Person:
+        moved = self.rng.random() < 0.35
+        return Person(
+            entity_id=self._next_eid(), household_id=hh, relation=relation, first=first,
+            last=last, gender=gender, dob=dob, phone=phone or self._phone(),
+            old_phone=self._phone() if self.rng.random() < 0.3 else None,
+            member_id=self._member(policy), address=address,
+            old_address=self._address() if moved else None,
+            moved_on=date(self.rng.randint(2016, 2025), self.rng.randint(1, 12), 1)
+            if moved else None,
+        )
+
+    def household(self, idx: int) -> list[Person]:
+        hh = f"H{idx:07d}"
+        addr = self._address()
+        policy = "".join(self.rng.choices("0123456789", k=8))
+        last = self._surname()
+        kind = self.rng.choices(["single", "couple", "family"], [0.40, 0.25, 0.35])[0]
+        g = self.rng.choice("MF")
+        head = self._person(hh, "single" if kind == "single" else "head", self._first(g), last,
+                            g, self._dob(22, 85), addr, policy)
+        people = [head]
+        if kind == "single":
+            return people
+        sg = "F" if g == "M" else "M"
+        shared_phone = head.phone if self.rng.random() < 0.5 else None  # spouses share a phone
+        spouse_dob = head.dob + timedelta(days=self.rng.randint(-6 * 365, 6 * 365))
+        people.append(self._person(hh, "spouse", self._first(sg), last, sg, spouse_dob, addr,
+                                   policy, phone=shared_phone))
+        if kind == "couple":
+            return people
+        oldest = max(head.dob, spouse_dob)
+        n_kids = self.rng.choice([1, 2, 2, 3])
+        father = head if head.gender == "M" else people[1]
+        made_twins = False
+        for _ in range(n_kids):
+            kid_dob = oldest + timedelta(days=self.rng.randint(20 * 365, 38 * 365))
+            if kid_dob > date(2025, 12, 1):
+                kid_dob = date(2025, 12, 1) - timedelta(days=self.rng.randint(0, 3650))
+            kg = self.rng.choice("MF")
+            r = self.rng.random()
+            if r < 0.12 and kg == "M":
+                # Junior: son with exactly the father's name, same address.
+                people.append(self._person(hh, "junior", father.first, last, "M", kid_dob, addr,
+                                           policy))
+            elif r < 0.22 and not made_twins:
+                # Twins: same DOB, surname, address; different first names, often same gender.
+                made_twins = True
+                for _t in range(2):
+                    tg = kg if self.rng.random() < 0.6 else self.rng.choice("MF")
+                    people.append(self._person(hh, "twin", self._first(tg), last, tg, kid_dob,
+                                               addr, policy))
+            else:
+                people.append(self._person(hh, "child", self._first(kg), last, kg, kid_dob,
+                                           addr, policy))
+        return people
+
+    # ----- records ------------------------------------------------------------------------
+    def _typo(self, s: str) -> str:
+        if len(s) < 3:
+            return s
+        for _ in range(self.rng.choice([1, 1, 2])):
+            i = self.rng.randrange(1, len(s))
+            op = self.rng.choice(["sub", "del", "ins", "swap"])
+            letter = self.rng.choice("aeiourstnlmkh")
+            if op == "sub":
+                s = s[:i] + letter + s[i + 1:]
+            elif op == "del" and len(s) > 3:
+                s = s[:i] + s[i + 1:]
+            elif op == "ins":
+                s = s[:i] + letter + s[i:]
+            elif i < len(s) - 1:
+                s = s[:i] + s[i + 1] + s[i] + s[i + 2:]
+        return s
+
+    def records_for(self, p: Person, counter: list[int]) -> list[dict]:
+        n = self.rng.choices([1, 2, 3, 4], [0.52, 0.28, 0.13, 0.07])[0]
+        srcs = [self.rng.choice(SOURCES) for _ in range(n)]
+        out = []
+        for src in srcs:
+            counter[0] += 1
+            out.append(self._noisy_record(p, src, counter[0]))
+        return out
+
+    def _noisy_record(self, p: Person, source: str, n: int) -> dict:
+        R = NOISE_RATES
+        rr = self.rng.random
+        tags: list[str] = []
+        rec_date = date(2015, 1, 1) + timedelta(days=self.rng.randint(0, 11 * 365))
+        if rec_date < p.dob:
+            rec_date = p.dob + timedelta(days=self.rng.randint(1, 400))
+        first, last = p.first, p.last
+        nicks = NICK_BY_CANONICAL.get(first.lower())
+        if nicks and rr() < R["nickname"]:
+            first = self.rng.choice(nicks).title()
+            tags.append("nickname")
+        if rr() < R["typo_first"]:
+            first = self._typo(first)
+            tags.append("typo_first")
+        if rr() < R["typo_last"]:
+            last = self._typo(last)
+            tags.append("typo_last")
+        if rr() < R["initial_first"]:
+            first = first[0]
+            tags.append("initial_first")
+        if rr() < R["swap_names"]:
+            first, last = last, first
+            tags.append("swap_names")
+        dob: date | None = p.dob
+        if rr() < R["swap_day_month"] and p.dob.day <= 12 and p.dob.day != p.dob.month:
+            dob = date(p.dob.year, p.dob.day, p.dob.month)
+            tags.append("swap_day_month")
+        if rr() < R["dob_year_off"]:
+            try:
+                dob = dob.replace(year=dob.year + self.rng.choice([-1, 1]))
+            except ValueError:  # 29 Feb
+                dob = dob.replace(day=28, year=dob.year + 1)
+            tags.append("dob_year_off")
+        if rr() < R["missing_dob"]:
+            dob = None
+            tags.append("missing_dob")
+        phone: str | None = p.phone
+        if p.old_phone and rr() < R["old_phone"]:
+            phone = p.old_phone
+            tags.append("old_phone")
+        if rr() < R["missing_phone"]:
+            phone = None
+            tags.append("missing_phone")
+        gender: str | None = p.gender
+        if rr() < R["missing_gender"]:
+            gender = None
+            tags.append("missing_gender")
+        addr: Address | None = p.address
+        if p.old_address and p.moved_on and rec_date < p.moved_on:
+            addr = p.old_address
+            tags.append("old_address")
+        if addr is not None and rr() < R["address_abbrev"]:
+            street = addr.street
+            for k, v in ABBREV.items():
+                street = street.replace(k, v)
+            addr = Address(addr.house, street, addr.city, addr.state, addr.pincode)
+            tags.append("address_abbrev")
+        if rr() < R["missing_address"]:
+            addr = None
+            tags.append("missing_address")
+        rid = f"{source[:3].upper()}-{n:07d}"
+        row = FORMATTERS[source](self, rid, first, last, gender, dob, phone, addr, p, rec_date)
+        return {"row": row, "source": source, "record_id": rid, "entity_id": p.entity_id,
+                "household_id": p.household_id, "relation": p.relation,
+                "noise": ",".join(tags)}
+
+
+# ----- per-source formats ------------------------------------------------------------------
+def _fmt_clinic(g, rid, first, last, gender, dob, phone, addr, p, rec_date):
+    name = f"{first} {last}"
+    if gender and g.rng.random() < 0.3:
+        name = f"{g.rng.choice(TITLES[gender])} {name}"
+    mobile = ""
+    if phone:
+        mobile = g.rng.choice([f"+91 {phone[:5]} {phone[5:]}", phone, f"+91-{phone}"])
+    member = f"XXXXXXXX{p.member_id[-4:]}" if g.rng.random() < 0.4 else ""
+    return {
+        "clinic_patient_id": rid, "patient_name": name,
+        "dob": dob.strftime("%d/%m/%Y") if dob else "", "sex": gender or "",
+        "mobile": mobile,
+        "address": f"{addr.line()}, {addr.city}, {addr.state} - {addr.pincode}" if addr else "",
+        "insurance_ref": member, "visit_date": rec_date.isoformat(),
+    }
+
+
+def _fmt_lab(g, rid, first, last, gender, dob, phone, addr, p, rec_date):
+    return {
+        "lab_ref": rid, "first_name": first, "last_name": last,
+        "birth_date": dob.isoformat() if dob else "",
+        "gender": {"M": "Male", "F": "Female"}.get(gender or "", ""),
+        "phone": f"{phone[:5]}-{phone[5:]}" if phone else "",
+        "street": addr.line() if addr else "", "city": addr.city if addr else "",
+        "pin": addr.pincode if addr else "", "sample_date": rec_date.isoformat(),
+    }
+
+
+def _fmt_pharmacy(g, rid, first, last, gender, dob, phone, addr, p, rec_date):
+    return {
+        "rx_customer_id": rid, "customer_name": f"{last.upper()}, {first.upper()}",
+        "dob": dob.strftime("%m-%d-%y") if dob else "",
+        "contact": f"0{phone}" if phone else "",
+        "address": f"{addr.line()} {addr.city} {addr.pincode}" if addr else "",
+        "member_ref": f"******{p.member_id[-6:]}", "gender": gender or "",
+        "fill_date": rec_date.isoformat(),
+    }
+
+
+def _fmt_insurer(g, rid, first, last, gender, dob, phone, addr, p, rec_date):
+    return {
+        "claim_member_key": rid, "member_id": p.member_id, "given_name": first,
+        "family_name": last, "date_of_birth": dob.isoformat() if dob else "",
+        "gender": gender or "", "phone": f"+91{phone}" if phone else "",
+        "address_line": addr.line() if addr else "", "city": addr.city if addr else "",
+        "state": addr.state if addr else "", "postcode": addr.pincode if addr else "",
+        "claim_date": rec_date.isoformat(),
+    }
+
+
+FORMATTERS = {"clinic": _fmt_clinic, "lab": _fmt_lab, "pharmacy": _fmt_pharmacy,
+              "insurer": _fmt_insurer}
+
+
+def generate(n_records: int, seed: int, out_dir: Path) -> dict:
+    g = Generator(seed)
+    rows: dict[str, list[dict]] = {s: [] for s in SOURCES}
+    truth: list[dict] = []
+    counter = [0]
+    hh = 0
+    while counter[0] < n_records:
+        hh += 1
+        for person in g.household(hh):
+            for rec in g.records_for(person, counter):
+                rows[rec["source"]].append(rec["row"])
+                truth.append({k: rec[k] for k in ("record_id", "source", "entity_id",
+                                                   "household_id", "relation", "noise")})
+    # Renumber and shuffle so record IDs and row order carry no hint of which records belong
+    # together (sequential IDs would leak the entity through ID proximity).
+    order = list(range(len(truth)))
+    g.rng.shuffle(order)
+    id_cols = {"clinic": "clinic_patient_id", "lab": "lab_ref", "pharmacy": "rx_customer_id",
+               "insurer": "claim_member_key"}
+    remap = {}
+    for new_n, i in enumerate(order, start=1):
+        old = truth[i]["record_id"]
+        remap[old] = f"{old[:3]}-{new_n:07d}"
+    for t_row in truth:
+        t_row["record_id"] = remap[t_row["record_id"]]
+    for src, rs in rows.items():
+        for r in rs:
+            r[id_cols[src]] = remap[r[id_cols[src]]]
+        rs.sort(key=lambda r, c=id_cols[src]: r[c])
+    truth.sort(key=lambda r: r["record_id"])
+    raw = out_dir / "raw"
+    raw.mkdir(parents=True, exist_ok=True)
+    for src, rs in rows.items():
+        with open(raw / f"{src}.csv", "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(rs[0].keys()))
+            w.writeheader()
+            w.writerows(rs)
+    t = pl.DataFrame(truth)
+    t.write_parquet(out_dir / "truth.parquet")
+    return {"records": len(truth), "entities": t["entity_id"].n_unique(), "households": hh,
+            **{f"records_{s}": len(r) for s, r in rows.items()}}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--n-records", type=int, default=settings.n_records)
+    ap.add_argument("--seed", type=int, default=settings.seed)
+    ap.add_argument("--out", type=Path, default=settings.data_dir)
+    a = ap.parse_args()
+    stats = generate(a.n_records, a.seed, a.out)
+    print(stats)
+
+
+if __name__ == "__main__":
+    main()
