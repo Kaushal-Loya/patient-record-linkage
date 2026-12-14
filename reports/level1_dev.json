@@ -1,0 +1,145 @@
+{
+  "split": "dev",
+  "blocking": {
+    "records": 19684,
+    "true_pairs": 12152,
+    "all_pairs": 193720086,
+    "keys": {
+      "name_year": {
+        "candidates": 56170,
+        "pair_completeness": 0.6718,
+        "reduction_ratio": 0.99971
+      },
+      "swap_year": {
+        "candidates": 6866,
+        "pair_completeness": 0.5339,
+        "reduction_ratio": 0.999965
+      },
+      "first_bday": {
+        "candidates": 12958,
+        "pair_completeness": 0.6673,
+        "reduction_ratio": 0.999933
+      },
+      "phone": {
+        "candidates": 10496,
+        "pair_completeness": 0.6535,
+        "reduction_ratio": 0.999946
+      },
+      "member_year": {
+        "candidates": 3959,
+        "pair_completeness": 0.3204,
+        "reduction_ratio": 0.99998
+      },
+      "name_pin": {
+        "candidates": 8521,
+        "pair_completeness": 0.6034,
+        "reduction_ratio": 0.999956
+      },
+      "dob_pin": {
+        "candidates": 9849,
+        "pair_completeness": 0.7369,
+        "reduction_ratio": 0.999949
+      },
+      "full_name": {
+        "candidates": 39000,
+        "pair_completeness": 0.6169,
+        "reduction_ratio": 0.999799
+      }
+    },
+    "union": {
+      "candidates": 99287,
+      "pair_completeness": 0.9907,
+      "reduction_ratio": 0.999487
+    },
+    "skipped_large_blocks": {
+      "name_year": 0,
+      "swap_year": 0,
+      "first_bday": 0,
+      "phone": 0,
+      "member_year": 0,
+      "name_pin": 0,
+      "dob_pin": 0,
+      "full_name": 0
+    }
+  },
+  "baseline_exact_name_dob": {
+    "precision": 0.9978,
+    "recall": 0.3307,
+    "f1": 0.4968,
+    "true_pairs": 12152,
+    "predicted_pairs": 4028,
+    "tp_pairs": 4019
+  },
+  "rules_pair_sweep": [
+    {
+      "threshold": 3.0,
+      "pair_precision": 0.8531,
+      "pair_recall": 0.9803,
+      "pair_f1": 0.9122
+    },
+    {
+      "threshold": 3.5,
+      "pair_precision": 0.8744,
+      "pair_recall": 0.9665,
+      "pair_f1": 0.9182
+    },
+    {
+      "threshold": 4.0,
+      "pair_precision": 0.9148,
+      "pair_recall": 0.9607,
+      "pair_f1": 0.9372
+    },
+    {
+      "threshold": 4.5,
+      "pair_precision": 0.9443,
+      "pair_recall": 0.9496,
+      "pair_f1": 0.9469
+    },
+    {
+      "threshold": 5.0,
+      "pair_precision": 0.9594,
+      "pair_recall": 0.9447,
+      "pair_f1": 0.952
+    },
+    {
+      "threshold": 5.5,
+      "pair_precision": 0.9666,
+      "pair_recall": 0.9375,
+      "pair_f1": 0.9518
+    },
+    {
+      "threshold": 6.0,
+      "pair_precision": 0.9889,
+      "pair_recall": 0.8935,
+      "pair_f1": 0.9388
+    },
+    {
+      "threshold": 6.5,
+      "pair_precision": 0.9978,
+      "pair_recall": 0.8648,
+      "pair_f1": 0.9266
+    },
+    {
+      "threshold": 7.0,
+      "pair_precision": 0.9981,
+      "pair_recall": 0.8462,
+      "pair_f1": 0.9159
+    }
+  ],
+  "rules_best_pair_threshold": {
+    "threshold": 5.0,
+    "pair_precision": 0.9594,
+    "pair_recall": 0.9447,
+    "pair_f1": 0.952
+  },
+  "rules_grouped_best": {
+    "threshold": 5.5,
+    "precision": 0.9426,
+    "recall": 0.9607,
+    "f1": 0.9516,
+    "true_pairs": 12152,
+    "predicted_pairs": 12386,
+    "tp_pairs": 11675
+  },
+  "seconds": 2.9
+}
