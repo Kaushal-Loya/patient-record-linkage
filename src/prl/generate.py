@@ -32,8 +32,10 @@ SOURCES = ("clinic", "lab", "pharmacy", "insurer")
 
 # Per-record noise probabilities. Documented in DATA.md; keep the two in sync.
 NOISE_RATES = {
-    "typo_first": 0.10,  # 1 to 2 character edits in the first name
-    "typo_last": 0.10,  # 1 to 2 character edits in the surname
+    "typo_first": 0.12,  # 1 to 2 character edits in the first name
+    "typo_last": 0.12,  # 1 to 2 character edits in the surname
+    "translit": 0.12,  # transliteration variant (ee->i, th->t, v->w, double letters ...)
+    "maiden_name": 0.30,  # married woman's record under her maiden surname (spouses only)
     "nickname": 0.25,  # nickname instead of the given name, among names that have one
     "initial_first": 0.04,  # first name written as an initial ("R Sharma")
     "swap_names": 0.04,  # first and last name swapped
@@ -61,6 +63,10 @@ COMMON_SURNAMES = [
     "Khan", "Joshi", "Menon", "Pillai", "Yadav", "Mishra",
 ]
 TITLES = {"M": ["Mr.", "Shri"], "F": ["Mrs.", "Ms.", "Smt."]}
+# Common romanisation variants of Indian names (applied once, at a random matching spot).
+TRANSLIT = [("ee", "i"), ("i", "ee"), ("oo", "u"), ("th", "t"), ("t", "th"), ("sh", "s"),
+            ("v", "w"), ("w", "v"), ("aa", "a"), ("a", "aa"), ("ph", "f"), ("y", "i"),
+            ("ksh", "x"), ("dh", "d"), ("bh", "b"), ("j", "z")]
 ABBREV = {"Road": "Rd", "Street": "St", "Nagar": "Ngr", "Marg": "Mg", "Circle": "Cir"}
 
 
@@ -91,6 +97,7 @@ class Person:
     address: Address
     old_address: Address | None
     moved_on: date | None
+    maiden: str | None = None
     records: list[dict] = field(default_factory=list)
 
 
@@ -186,8 +193,11 @@ class Generator:
         sg = "F" if g == "M" else "M"
         shared_phone = head.phone if self.rng.random() < 0.5 else None  # spouses share a phone
         spouse_dob = head.dob + timedelta(days=self.rng.randint(-6 * 365, 6 * 365))
-        people.append(self._person(hh, "spouse", self._first(sg), last, sg, spouse_dob, addr,
-                                   policy, phone=shared_phone))
+        spouse = self._person(hh, "spouse", self._first(sg), last, sg, spouse_dob, addr, policy,
+                              phone=shared_phone)
+        if sg == "F":
+            spouse.maiden = self._surname()
+        people.append(spouse)
         if kind == "couple":
             return people
         oldest = max(head.dob, spouse_dob)
@@ -234,6 +244,16 @@ class Generator:
                 s = s[:i] + s[i + 1] + s[i] + s[i + 2:]
         return s
 
+    def _translit(self, s: str) -> str:
+        low = s.lower()
+        options = [(a, b) for a, b in TRANSLIT if a in low[1:]]
+        if not options:
+            return s
+        a, b = self.rng.choice(options)
+        i = low.index(a, 1)
+        out = low[:i] + b + low[i + len(a):]
+        return out.title()
+
     def records_for(self, p: Person, counter: list[int]) -> list[dict]:
         n = self.rng.choices([1, 2, 3, 4], [0.52, 0.28, 0.13, 0.07])[0]
         srcs = [self.rng.choice(SOURCES) for _ in range(n)]
@@ -255,6 +275,15 @@ class Generator:
         if nicks and rr() < R["nickname"]:
             first = self.rng.choice(nicks).title()
             tags.append("nickname")
+        if p.maiden and p.maiden != last and rr() < R["maiden_name"]:
+            last = p.maiden
+            tags.append("maiden_name")
+        if rr() < R["translit"]:
+            if rr() < 0.5:
+                first = self._translit(first)
+            else:
+                last = self._translit(last)
+            tags.append("translit")
         if rr() < R["typo_first"]:
             first = self._typo(first)
             tags.append("typo_first")
