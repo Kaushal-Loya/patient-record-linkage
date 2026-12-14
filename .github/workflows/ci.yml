@@ -12,9 +12,11 @@ jobs:
       postgres:
         image: postgres:16
         env:
+          # Throwaway database inside the CI runner, reachable only from this job: trust
+          # auth means no password exists, so none is written in the repository.
           POSTGRES_USER: prl
-          POSTGRES_PASSWORD: ci-only
           POSTGRES_DB: prl
+          POSTGRES_HOST_AUTH_METHOD: trust
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U prl -d prl"
@@ -22,7 +24,7 @@ jobs:
     env:
       # Small end-to-end run: 20k records instead of 200k so CI stays under a few minutes.
       # It uses its own data and model folders, so committed reports and splits are untouched.
-      DATABASE_URL: postgresql://prl:ci-only@localhost:5432/prl
+      DATABASE_URL: postgresql://prl@localhost:5432/prl
       SEED: "42"
       N_RECORDS: "20000"
       DATA_DIR: ${{ github.workspace }}/ci-data
