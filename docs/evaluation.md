@@ -214,6 +214,55 @@ The incremental path loses 0.001 F1 against a full rerun. All of the gap is prec
 conflict check inside the entity a new record joins. Its recall is slightly higher, probably for the same
 reason: without the check, nothing cuts a late record away from an entity it matched.
 
+## Robustness
+
+Because the training and dev splits share the generator's `resources/nicknames.csv` and noise
+rates, the standard dev F1 (`0.9927`) measures in-distribution generalisation only. To test
+out-of-distribution behaviour without retraining or touching the sealed test split, we added
+`--unseen-noise` to `src/prl/generate.py` (using a separate `UNSEEN_NICKNAMES` map in
+`generate.py` plus four new error modes) and scored a fresh 20,000-record dataset (`seed=101`)
+with the committed `lgbm-v1` model (`threshold=0.85`) and Level 1 rules (`threshold=5.5`) in
+[reports/robustness.json](../reports/robustness.json).
+
+### Overall (`seed=101`, same population with vs without `--unseen-noise`)
+
+| Pipeline | Default noise (P / R / F1) | `--unseen-noise` (P / R / F1) | Delta F1 |
+|---|---|---|---|
+| Exact name + DOB baseline | 0.9988 / 0.3303 / 0.4964 | 0.9969 / 0.2545 / 0.4055 | -0.0909 |
+| Level 1 rules grouped (`t=5.5`) | 0.9569 / 0.9626 / 0.9598 | 0.9637 / 0.9349 / 0.9491 | -0.0107 |
+| LightGBM grouped (`lgbm-v1`, `t=0.85`) | 0.9993 / 0.9891 / 0.9942 | 0.9975 / 0.9730 / 0.9851 | -0.0091 |
+
+Blocking pair completeness on `seed=101` drops from `0.9929` (113,488 candidates) to `0.9808`
+(111,844 candidates) once unseen noise is active. On pairs where neither record has any noise
+tag (`clean_pairs`), `lgbm-v1` keeps F1 `0.9981`; on pairs involving at least one unseen noise tag
+(`any_unseen_noise_pairs`, 6,179 true pairs), F1 is `0.9784` (vs `0.9384` for rules).
+
+### Per unseen noise type (`--unseen-noise`, `seed=101`, grouped end-to-end)
+
+Per-type precision and recall cover every pair where at least one record carries the tag, and
+recall counts true links missed by blocking (`Block PC` = candidate pair completeness).
+
+| Noise type | True pairs | Block PC | Rules P / R / F1 | LightGBM P / R / F1 |
+|---|---|---|---|---|
+| `unseen_nickname` | 277 | 0.9711 | 0.9641 / 0.8736 / 0.9167 | 1.0000 / 0.8736 / 0.9326 |
+| `ocr_swap` | 2,383 | 0.9517 | 0.9706 / 0.8733 / 0.9194 | 0.9987 / 0.9379 / 0.9673 |
+| `surname_change` | 1,260 | 0.9429 | 0.9727 / 0.8770 / 0.9224 | 0.9975 / 0.9397 / 0.9677 |
+| `initial_only_first` | 1,341 | 0.9590 | 0.9614 / 0.9113 / 0.9357 | 0.9992 / 0.9635 / 0.9810 |
+| `flat_added` | 2,508 | 0.9829 | 0.9690 / 0.9211 / 0.9444 | 0.9992 / 0.9705 / 0.9846 |
+
+Two real failure mechanisms show up directly in the numbers:
+
+- **`unseen_nickname` (`0.8736` recall for both model and rules):** blocking still recovers `97.1%`
+  of pairs via phone, `dob_pin`, and first-initial keys, yet recall falls to `87.4%` when the
+  surname is masked or phone/address also drifted, because neither rules nor `lgbm-v1` can align a
+  dictionary-absent nickname (`Anjali` / `Anju`, `Sanjay` / `Sanju`) on name features alone.
+- **`ocr_swap` (`0.9517` blocking completeness) and `surname_change` (`0.9429`):** replacing `1`
+  with `l` in a 10-digit phone causes `clean_phone` to strip the letter and shift the `91` country
+  prefix into the 10-digit suffix, breaking the exact `phone` block (`0.5965` overall phone key
+  completeness vs `0.6535` on dev). Flat prefixes (`flat_added`, `0.9846` F1) and dotted initials
+  (`initial_only_first`, `0.9810` F1) are absorbed well by existing address-token similarity and
+  initial features.
+
 ## What this does not show
 
 - Results on real data. The noise model is ours, so see [DATA.md](../DATA.md).

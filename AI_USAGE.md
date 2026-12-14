@@ -9,6 +9,10 @@
   database and API, then docs). We read every stage's numbers before starting the next one.
   The test split was committed before any model code. Every doc number was checked against
   `reports/*.json` and `docs/query_plans/`.
+- **Antigravity** (Adithya R) was used to implement the `--unseen-noise` robustness generator
+  variants (`prl.generate`), the standalone per-noise-type evaluation module (`prl.robustness`),
+  unit tests (`tests/test_robustness.py`), and the corresponding updates to `DATA.md` and
+  `docs/evaluation.md`.
 
 ## Places where the agent was wrong, and how it was caught
 
@@ -49,3 +53,7 @@ Smaller slips caught in review:
 - Error analysis showed that most twin false merges come from twins given the same first name
   by the generator. That is a generator flaw the agent introduced and did not foresee. It is
   documented in docs/limitations.md instead of being fixed after the test run.
+- First draft of `prl.robustness._evaluate_dir` called `scored_candidates` a second time to build
+  `blocking_report` even though `link(..., keep_features=True)` already returns the `k_*`
+  indicator columns. *Caught in review* and simplified to reuse `feats`, cutting robustness run
+  time cleanly.

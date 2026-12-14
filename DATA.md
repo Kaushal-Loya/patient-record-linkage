@@ -72,6 +72,22 @@ records that carry the tag in `truth.parquet`.
 | Birth year off by one | 2% | 2.0% |
 | Day and month swapped | 4% (only possible when day is 12 or less) | 1.4% |
 
+### Unseen robustness noise (`--unseen-noise` only)
+
+When `--unseen-noise` is passed to `python -m prl.generate` (off by default so `seed=42` data and
+the sealed test split stay byte-identical), `UNSEEN_NOISE_RATES` adds five out-of-distribution
+corruptions using a generator-only nickname table (`UNSEEN_NICKNAMES` in `generate.py`, never
+loaded by `nicknames.py` or `resources/nicknames.csv`). Observed shares below are from the
+20,000-record robustness run (`seed=101`, [reports/robustness.json](reports/robustness.json)):
+
+| Unseen noise | Configured rate | Observed share of records |
+|---|---|---|
+| Flat / unit prefix added (`Flat 4B, ...`) | 10% of records with an address | 10.3% |
+| OCR character swaps (`0`/`O`, `1`/`l`) | 10% | 10.1% |
+| Dotted initial first name (`R. Sharma`, when not already `initial_first`) | 6% | 5.6% |
+| Unrelated surname change (when not `maiden_name`) | 5% | 4.9% |
+| Unseen nickname (`Sanjay` to `Sanju`, not in `resources/nicknames.csv`) | 25% of names in `UNSEEN_NICKNAMES` | 1.3% |
+
 ## Ground truth
 
 `data/truth.parquet` holds `record_id`, `source`, `entity_id`, `household_id`, `relation`
@@ -121,9 +137,11 @@ The noise model and its rates are the same as the main data.
 
 ## Known gaps and biases
 
-- The noise model is ours. Real registries have error types we did not simulate, such as OCR
-  errors, merged households, data-entry defaults like 01/01, and wrong-person phone numbers.
-  They also have different rates, so results on real data will be lower.
+- The core noise model is ours. Real registries have error types it does not simulate, such as
+  merged households, data-entry defaults like 01/01, and wrong-person phone numbers (`--unseen-noise`
+  adds out-of-distribution robustness checks for unseen nicknames, dotted initials, surname
+  changes, flat prefixes, and `0`/`O` + `1`/`l` OCR swaps, leaving the main split unchanged).
+  Real data also has different rates, so production results will differ.
 - Noise is applied independently per record and per field. Real errors are correlated, for
   example one careless clinic.
 - Faker's `en_IN` first-name pool is small (about 550 names with our additions), and some names

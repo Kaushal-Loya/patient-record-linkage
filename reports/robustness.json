@@ -1,0 +1,732 @@
+{
+  "seed": 101,
+  "n_records_requested": 20000,
+  "model_version": "lgbm-v1",
+  "model_threshold": 0.85,
+  "rules_threshold": 5.5,
+  "unseen_noise_rates": {
+    "unseen_nickname": 0.25,
+    "initial_only_first": 0.06,
+    "surname_change": 0.05,
+    "flat_added": 0.1,
+    "ocr_swap": 0.1
+  },
+  "generated_default": {
+    "records": 20002,
+    "entities": 11484,
+    "households": 4834,
+    "records_clinic": 5003,
+    "records_lab": 5086,
+    "records_pharmacy": 4904,
+    "records_insurer": 5009
+  },
+  "generated_unseen": {
+    "records": 20000,
+    "entities": 11437,
+    "households": 4806,
+    "records_clinic": 5067,
+    "records_lab": 4995,
+    "records_pharmacy": 4915,
+    "records_insurer": 5023
+  },
+  "default_noise_same_seed": {
+    "records": 20002,
+    "entities": 11484,
+    "blocking_union": {
+      "candidates": 113488,
+      "pair_completeness": 0.9929,
+      "reduction_ratio": 0.999433
+    },
+    "baseline_exact_name_dob": {
+      "precision": 0.9988,
+      "recall": 0.3303,
+      "f1": 0.4964,
+      "true_pairs": 12364,
+      "predicted_pairs": 4089,
+      "tp_pairs": 4084
+    },
+    "rules_grouped": {
+      "threshold": 5.5,
+      "precision": 0.9569,
+      "recall": 0.9626,
+      "f1": 0.9598,
+      "true_pairs": 12364,
+      "predicted_pairs": 12438,
+      "tp_pairs": 11902
+    },
+    "model_grouped": {
+      "model_version": "lgbm-v1",
+      "threshold": 0.85,
+      "precision": 0.9993,
+      "recall": 0.9891,
+      "f1": 0.9942,
+      "true_pairs": 12364,
+      "predicted_pairs": 12237,
+      "tp_pairs": 12229
+    }
+  },
+  "unseen_noise": {
+    "records": 20000,
+    "entities": 11437,
+    "blocking": {
+      "records": 20000,
+      "true_pairs": 12512,
+      "all_pairs": 199990000,
+      "keys": {
+        "name_year": {
+          "candidates": 55832,
+          "pair_completeness": 0.5935,
+          "reduction_ratio": 0.999721
+        },
+        "swap_year": {
+          "candidates": 5806,
+          "pair_completeness": 0.4244,
+          "reduction_ratio": 0.999971
+        },
+        "first_bday": {
+          "candidates": 13579,
+          "pair_completeness": 0.5938,
+          "reduction_ratio": 0.999932
+        },
+        "phone": {
+          "candidates": 9947,
+          "pair_completeness": 0.5965,
+          "reduction_ratio": 0.99995
+        },
+        "member_year": {
+          "candidates": 4069,
+          "pair_completeness": 0.3197,
+          "reduction_ratio": 0.99998
+        },
+        "name_pin": {
+          "candidates": 7186,
+          "pair_completeness": 0.4926,
+          "reduction_ratio": 0.999964
+        },
+        "dob_pin": {
+          "candidates": 9254,
+          "pair_completeness": 0.6761,
+          "reduction_ratio": 0.999954
+        },
+        "full_name": {
+          "candidates": 48429,
+          "pair_completeness": 0.4859,
+          "reduction_ratio": 0.999758
+        }
+      },
+      "union": {
+        "candidates": 111844,
+        "pair_completeness": 0.9808,
+        "reduction_ratio": 0.999441
+      },
+      "skipped_large_blocks": {
+        "name_year": 0,
+        "swap_year": 0,
+        "first_bday": 0,
+        "phone": 0,
+        "member_year": 0,
+        "name_pin": 0,
+        "dob_pin": 0,
+        "full_name": 0
+      }
+    },
+    "baseline_exact_name_dob": {
+      "precision": 0.9969,
+      "recall": 0.2545,
+      "f1": 0.4055,
+      "true_pairs": 12512,
+      "predicted_pairs": 3194,
+      "tp_pairs": 3184
+    },
+    "rules_grouped": {
+      "threshold": 5.5,
+      "precision": 0.9637,
+      "recall": 0.9349,
+      "f1": 0.9491,
+      "true_pairs": 12512,
+      "predicted_pairs": 12137,
+      "tp_pairs": 11697,
+      "grouping": {
+        "edges": 11468
+      },
+      "aggregate_slices": {
+        "clean_pairs": {
+          "precision": 0.9516,
+          "recall": 1.0,
+          "f1": 0.9752,
+          "true_pairs": 531,
+          "predicted_pairs": 558,
+          "tp_pairs": 531,
+          "pair_completeness": 1.0
+        },
+        "any_unseen_noise_pairs": {
+          "precision": 0.9696,
+          "recall": 0.909,
+          "f1": 0.9384,
+          "true_pairs": 6179,
+          "predicted_pairs": 5793,
+          "tp_pairs": 5617,
+          "pair_completeness": 0.9691
+        }
+      },
+      "per_noise_type": {
+        "unseen_nickname": {
+          "records": 255,
+          "record_share": 0.0127,
+          "is_unseen": true,
+          "precision": 0.9641,
+          "recall": 0.8736,
+          "f1": 0.9167,
+          "true_pairs": 277,
+          "predicted_pairs": 251,
+          "tp_pairs": 242,
+          "pair_completeness": 0.9711
+        },
+        "initial_only_first": {
+          "records": 1115,
+          "record_share": 0.0558,
+          "is_unseen": true,
+          "precision": 0.9614,
+          "recall": 0.9113,
+          "f1": 0.9357,
+          "true_pairs": 1341,
+          "predicted_pairs": 1271,
+          "tp_pairs": 1222,
+          "pair_completeness": 0.959
+        },
+        "surname_change": {
+          "records": 985,
+          "record_share": 0.0493,
+          "is_unseen": true,
+          "precision": 0.9727,
+          "recall": 0.877,
+          "f1": 0.9224,
+          "true_pairs": 1260,
+          "predicted_pairs": 1136,
+          "tp_pairs": 1105,
+          "pair_completeness": 0.9429
+        },
+        "flat_added": {
+          "records": 2056,
+          "record_share": 0.1028,
+          "is_unseen": true,
+          "precision": 0.969,
+          "recall": 0.9211,
+          "f1": 0.9444,
+          "true_pairs": 2508,
+          "predicted_pairs": 2384,
+          "tp_pairs": 2310,
+          "pair_completeness": 0.9829
+        },
+        "ocr_swap": {
+          "records": 2015,
+          "record_share": 0.1008,
+          "is_unseen": true,
+          "precision": 0.9706,
+          "recall": 0.8733,
+          "f1": 0.9194,
+          "true_pairs": 2383,
+          "predicted_pairs": 2144,
+          "tp_pairs": 2081,
+          "pair_completeness": 0.9517
+        },
+        "typo_first": {
+          "records": 2403,
+          "record_share": 0.1202,
+          "is_unseen": false,
+          "precision": 0.9629,
+          "recall": 0.9122,
+          "f1": 0.9369,
+          "true_pairs": 2734,
+          "predicted_pairs": 2590,
+          "tp_pairs": 2494,
+          "pair_completeness": 0.9656
+        },
+        "typo_last": {
+          "records": 2404,
+          "record_share": 0.1202,
+          "is_unseen": false,
+          "precision": 0.9725,
+          "recall": 0.9148,
+          "f1": 0.9428,
+          "true_pairs": 2865,
+          "predicted_pairs": 2695,
+          "tp_pairs": 2621,
+          "pair_completeness": 0.9637
+        },
+        "translit": {
+          "records": 2411,
+          "record_share": 0.1206,
+          "is_unseen": false,
+          "precision": 0.9602,
+          "recall": 0.9202,
+          "f1": 0.9398,
+          "true_pairs": 2806,
+          "predicted_pairs": 2689,
+          "tp_pairs": 2582,
+          "pair_completeness": 0.9768
+        },
+        "maiden_name": {
+          "records": 701,
+          "record_share": 0.035,
+          "is_unseen": false,
+          "precision": 1.0,
+          "recall": 0.8831,
+          "f1": 0.9379,
+          "true_pairs": 744,
+          "predicted_pairs": 657,
+          "tp_pairs": 657,
+          "pair_completeness": 0.9651
+        },
+        "nickname": {
+          "records": 588,
+          "record_share": 0.0294,
+          "is_unseen": false,
+          "precision": 0.9538,
+          "recall": 0.9281,
+          "f1": 0.9408,
+          "true_pairs": 668,
+          "predicted_pairs": 650,
+          "tp_pairs": 620,
+          "pair_completeness": 0.9775
+        },
+        "initial_first": {
+          "records": 844,
+          "record_share": 0.0422,
+          "is_unseen": false,
+          "precision": 0.9602,
+          "recall": 0.9146,
+          "f1": 0.9369,
+          "true_pairs": 949,
+          "predicted_pairs": 904,
+          "tp_pairs": 868,
+          "pair_completeness": 0.9694
+        },
+        "swap_names": {
+          "records": 825,
+          "record_share": 0.0413,
+          "is_unseen": false,
+          "precision": 0.983,
+          "recall": 0.5988,
+          "f1": 0.7442,
+          "true_pairs": 967,
+          "predicted_pairs": 589,
+          "tp_pairs": 579,
+          "pair_completeness": 0.9504
+        },
+        "swap_day_month": {
+          "records": 281,
+          "record_share": 0.014,
+          "is_unseen": false,
+          "precision": 0.9707,
+          "recall": 0.8817,
+          "f1": 0.924,
+          "true_pairs": 338,
+          "predicted_pairs": 307,
+          "tp_pairs": 298,
+          "pair_completeness": 0.9822
+        },
+        "dob_year_off": {
+          "records": 416,
+          "record_share": 0.0208,
+          "is_unseen": false,
+          "precision": 0.9488,
+          "recall": 0.8694,
+          "f1": 0.9073,
+          "true_pairs": 490,
+          "predicted_pairs": 449,
+          "tp_pairs": 426,
+          "pair_completeness": 0.9265
+        },
+        "missing_dob": {
+          "records": 595,
+          "record_share": 0.0297,
+          "is_unseen": false,
+          "precision": 0.9656,
+          "recall": 0.7534,
+          "f1": 0.8464,
+          "true_pairs": 746,
+          "predicted_pairs": 582,
+          "tp_pairs": 562,
+          "pair_completeness": 0.8566
+        },
+        "missing_phone": {
+          "records": 3081,
+          "record_share": 0.154,
+          "is_unseen": false,
+          "precision": 0.9603,
+          "recall": 0.889,
+          "f1": 0.9233,
+          "true_pairs": 3451,
+          "predicted_pairs": 3195,
+          "tp_pairs": 3068,
+          "pair_completeness": 0.9557
+        },
+        "old_phone": {
+          "records": 1172,
+          "record_share": 0.0586,
+          "is_unseen": false,
+          "precision": 0.9615,
+          "recall": 0.8814,
+          "f1": 0.9197,
+          "true_pairs": 1332,
+          "predicted_pairs": 1221,
+          "tp_pairs": 1174,
+          "pair_completeness": 0.964
+        },
+        "missing_gender": {
+          "records": 579,
+          "record_share": 0.029,
+          "is_unseen": false,
+          "precision": 0.9687,
+          "recall": 0.9102,
+          "f1": 0.9385,
+          "true_pairs": 713,
+          "predicted_pairs": 670,
+          "tp_pairs": 649,
+          "pair_completeness": 0.9832
+        },
+        "address_abbrev": {
+          "records": 3994,
+          "record_share": 0.1997,
+          "is_unseen": false,
+          "precision": 0.9667,
+          "recall": 0.9303,
+          "f1": 0.9481,
+          "true_pairs": 4459,
+          "predicted_pairs": 4291,
+          "tp_pairs": 4148,
+          "pair_completeness": 0.9803
+        },
+        "missing_address": {
+          "records": 806,
+          "record_share": 0.0403,
+          "is_unseen": false,
+          "precision": 0.9804,
+          "recall": 0.8809,
+          "f1": 0.928,
+          "true_pairs": 1024,
+          "predicted_pairs": 920,
+          "tp_pairs": 902,
+          "pair_completeness": 0.957
+        },
+        "old_address": {
+          "records": 3750,
+          "record_share": 0.1875,
+          "is_unseen": false,
+          "precision": 0.9843,
+          "recall": 0.9035,
+          "f1": 0.9422,
+          "true_pairs": 3120,
+          "predicted_pairs": 2864,
+          "tp_pairs": 2819,
+          "pair_completeness": 0.9628
+        }
+      }
+    },
+    "model_grouped": {
+      "model_version": "lgbm-v1",
+      "threshold": 0.85,
+      "precision": 0.9975,
+      "recall": 0.973,
+      "f1": 0.9851,
+      "true_pairs": 12512,
+      "predicted_pairs": 12205,
+      "tp_pairs": 12174,
+      "grouping": {
+        "edges": 12059,
+        "components_checked": 4561,
+        "cuts": 52,
+        "skipped_blocks": {
+          "name_year": 0,
+          "swap_year": 0,
+          "first_bday": 0,
+          "phone": 0,
+          "member_year": 0,
+          "name_pin": 0,
+          "dob_pin": 0,
+          "full_name": 0
+        }
+      },
+      "aggregate_slices": {
+        "clean_pairs": {
+          "precision": 0.9981,
+          "recall": 0.9981,
+          "f1": 0.9981,
+          "true_pairs": 531,
+          "predicted_pairs": 531,
+          "tp_pairs": 530,
+          "pair_completeness": 1.0
+        },
+        "any_unseen_noise_pairs": {
+          "precision": 0.999,
+          "recall": 0.9587,
+          "f1": 0.9784,
+          "true_pairs": 6179,
+          "predicted_pairs": 5930,
+          "tp_pairs": 5924,
+          "pair_completeness": 0.9691
+        }
+      },
+      "per_noise_type": {
+        "unseen_nickname": {
+          "records": 255,
+          "record_share": 0.0127,
+          "is_unseen": true,
+          "precision": 1.0,
+          "recall": 0.8736,
+          "f1": 0.9326,
+          "true_pairs": 277,
+          "predicted_pairs": 242,
+          "tp_pairs": 242,
+          "pair_completeness": 0.9711
+        },
+        "initial_only_first": {
+          "records": 1115,
+          "record_share": 0.0558,
+          "is_unseen": true,
+          "precision": 0.9992,
+          "recall": 0.9635,
+          "f1": 0.981,
+          "true_pairs": 1341,
+          "predicted_pairs": 1293,
+          "tp_pairs": 1292,
+          "pair_completeness": 0.959
+        },
+        "surname_change": {
+          "records": 985,
+          "record_share": 0.0493,
+          "is_unseen": true,
+          "precision": 0.9975,
+          "recall": 0.9397,
+          "f1": 0.9677,
+          "true_pairs": 1260,
+          "predicted_pairs": 1187,
+          "tp_pairs": 1184,
+          "pair_completeness": 0.9429
+        },
+        "flat_added": {
+          "records": 2056,
+          "record_share": 0.1028,
+          "is_unseen": true,
+          "precision": 0.9992,
+          "recall": 0.9705,
+          "f1": 0.9846,
+          "true_pairs": 2508,
+          "predicted_pairs": 2436,
+          "tp_pairs": 2434,
+          "pair_completeness": 0.9829
+        },
+        "ocr_swap": {
+          "records": 2015,
+          "record_share": 0.1008,
+          "is_unseen": true,
+          "precision": 0.9987,
+          "recall": 0.9379,
+          "f1": 0.9673,
+          "true_pairs": 2383,
+          "predicted_pairs": 2238,
+          "tp_pairs": 2235,
+          "pair_completeness": 0.9517
+        },
+        "typo_first": {
+          "records": 2403,
+          "record_share": 0.1202,
+          "is_unseen": false,
+          "precision": 0.997,
+          "recall": 0.9634,
+          "f1": 0.9799,
+          "true_pairs": 2734,
+          "predicted_pairs": 2642,
+          "tp_pairs": 2634,
+          "pair_completeness": 0.9656
+        },
+        "typo_last": {
+          "records": 2404,
+          "record_share": 0.1202,
+          "is_unseen": false,
+          "precision": 0.9993,
+          "recall": 0.9623,
+          "f1": 0.9804,
+          "true_pairs": 2865,
+          "predicted_pairs": 2759,
+          "tp_pairs": 2757,
+          "pair_completeness": 0.9637
+        },
+        "translit": {
+          "records": 2411,
+          "record_share": 0.1206,
+          "is_unseen": false,
+          "precision": 0.9989,
+          "recall": 0.9694,
+          "f1": 0.9839,
+          "true_pairs": 2806,
+          "predicted_pairs": 2723,
+          "tp_pairs": 2720,
+          "pair_completeness": 0.9768
+        },
+        "maiden_name": {
+          "records": 701,
+          "record_share": 0.035,
+          "is_unseen": false,
+          "precision": 1.0,
+          "recall": 0.9503,
+          "f1": 0.9745,
+          "true_pairs": 744,
+          "predicted_pairs": 707,
+          "tp_pairs": 707,
+          "pair_completeness": 0.9651
+        },
+        "nickname": {
+          "records": 588,
+          "record_share": 0.0294,
+          "is_unseen": false,
+          "precision": 0.9984,
+          "recall": 0.9491,
+          "f1": 0.9731,
+          "true_pairs": 668,
+          "predicted_pairs": 635,
+          "tp_pairs": 634,
+          "pair_completeness": 0.9775
+        },
+        "initial_first": {
+          "records": 844,
+          "record_share": 0.0422,
+          "is_unseen": false,
+          "precision": 0.9946,
+          "recall": 0.9758,
+          "f1": 0.9851,
+          "true_pairs": 949,
+          "predicted_pairs": 931,
+          "tp_pairs": 926,
+          "pair_completeness": 0.9694
+        },
+        "swap_names": {
+          "records": 825,
+          "record_share": 0.0413,
+          "is_unseen": false,
+          "precision": 0.9935,
+          "recall": 0.9535,
+          "f1": 0.9731,
+          "true_pairs": 967,
+          "predicted_pairs": 928,
+          "tp_pairs": 922,
+          "pair_completeness": 0.9504
+        },
+        "swap_day_month": {
+          "records": 281,
+          "record_share": 0.014,
+          "is_unseen": false,
+          "precision": 1.0,
+          "recall": 0.9527,
+          "f1": 0.9758,
+          "true_pairs": 338,
+          "predicted_pairs": 322,
+          "tp_pairs": 322,
+          "pair_completeness": 0.9822
+        },
+        "dob_year_off": {
+          "records": 416,
+          "record_share": 0.0208,
+          "is_unseen": false,
+          "precision": 0.9978,
+          "recall": 0.9408,
+          "f1": 0.9685,
+          "true_pairs": 490,
+          "predicted_pairs": 462,
+          "tp_pairs": 461,
+          "pair_completeness": 0.9265
+        },
+        "missing_dob": {
+          "records": 595,
+          "record_share": 0.0297,
+          "is_unseen": false,
+          "precision": 0.9874,
+          "recall": 0.8391,
+          "f1": 0.9072,
+          "true_pairs": 746,
+          "predicted_pairs": 634,
+          "tp_pairs": 626,
+          "pair_completeness": 0.8566
+        },
+        "missing_phone": {
+          "records": 3081,
+          "record_share": 0.154,
+          "is_unseen": false,
+          "precision": 0.9951,
+          "recall": 0.9484,
+          "f1": 0.9712,
+          "true_pairs": 3451,
+          "predicted_pairs": 3289,
+          "tp_pairs": 3273,
+          "pair_completeness": 0.9557
+        },
+        "old_phone": {
+          "records": 1172,
+          "record_share": 0.0586,
+          "is_unseen": false,
+          "precision": 0.996,
+          "recall": 0.9264,
+          "f1": 0.9599,
+          "true_pairs": 1332,
+          "predicted_pairs": 1239,
+          "tp_pairs": 1234,
+          "pair_completeness": 0.964
+        },
+        "missing_gender": {
+          "records": 579,
+          "record_share": 0.029,
+          "is_unseen": false,
+          "precision": 1.0,
+          "recall": 0.9734,
+          "f1": 0.9865,
+          "true_pairs": 713,
+          "predicted_pairs": 694,
+          "tp_pairs": 694,
+          "pair_completeness": 0.9832
+        },
+        "address_abbrev": {
+          "records": 3994,
+          "record_share": 0.1997,
+          "is_unseen": false,
+          "precision": 0.9966,
+          "recall": 0.9747,
+          "f1": 0.9855,
+          "true_pairs": 4459,
+          "predicted_pairs": 4361,
+          "tp_pairs": 4346,
+          "pair_completeness": 0.9803
+        },
+        "missing_address": {
+          "records": 806,
+          "record_share": 0.0403,
+          "is_unseen": false,
+          "precision": 0.9969,
+          "recall": 0.9434,
+          "f1": 0.9694,
+          "true_pairs": 1024,
+          "predicted_pairs": 969,
+          "tp_pairs": 966,
+          "pair_completeness": 0.957
+        },
+        "old_address": {
+          "records": 3750,
+          "record_share": 0.1875,
+          "is_unseen": false,
+          "precision": 0.999,
+          "recall": 0.9455,
+          "f1": 0.9715,
+          "true_pairs": 3120,
+          "predicted_pairs": 2953,
+          "tp_pairs": 2950,
+          "pair_completeness": 0.9628
+        }
+      }
+    }
+  },
+  "delta_f1_vs_same_seed_default": {
+    "model_grouped": -0.0091,
+    "rules_grouped": -0.0107
+  },
+  "seconds": 20.9
+}

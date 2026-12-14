@@ -190,5 +190,10 @@ These are summarised here and covered in full in [docs/limitations.md](docs/limi
 
 ## Who built what
 
-Kaushal Loya (solo) built this with Claude Code as the coding agent. See
-[AI_USAGE.md](AI_USAGE.md).
+- **Kaushal Loya:** Core data generator, PostgreSQL schema and indexing, blocking, Level 1 rules,
+  LightGBM matcher (`lgbm-v1`), min-cut grouping, late-batch pipeline, FastAPI service, and baseline
+  documentation (with Claude Code; see [AI_USAGE.md](AI_USAGE.md)).
+- **Adithya R:** Unseen-noise robustness extension (`--unseen-noise`, generator-only nicknames,
+  OCR/surname/flat/initial corruptions), per-noise robustness evaluation (`prl.robustness` and
+  `reports/robustness.json`), robustness docs and tests (with Antigravity; see
+  [AI_USAGE.md](AI_USAGE.md)).

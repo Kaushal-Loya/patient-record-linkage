@@ -49,6 +49,68 @@ NOISE_RATES = {
     "missing_address": 0.04,
 }
 
+# Out-of-distribution noise rates gated behind --unseen-noise (never active by default).
+UNSEEN_NOISE_RATES = {
+    "unseen_nickname": 0.25,  # nickname from UNSEEN_NICKNAMES (not in matcher's resources CSV)
+    "initial_only_first": 0.06,  # dotted initial only ("R. Sharma")
+    "surname_change": 0.05,  # unrelated surname change (alias / post-registration change)
+    "flat_added": 0.10,  # flat / unit designator prepended to house number
+    "ocr_swap": 0.10,  # 0/O and 1/l OCR confusion in text, addresses, and phone numbers
+}
+
+# Generator-only nicknames kept intentionally outside resources/nicknames.csv.
+UNSEEN_NICKNAMES: dict[str, list[str]] = {
+    "aadhya": ["aadhu"],
+    "andrew": ["andy"],
+    "anita": ["annu"],
+    "anjali": ["anju"],
+    "anthony": ["tony"],
+    "bhavna": ["bhavu"],
+    "brijesh": ["birju"],
+    "chaitanya": ["chaitu"],
+    "charles": ["charlie"],
+    "david": ["dave"],
+    "deepa": ["deepi"],
+    "deepak": ["deepu"],
+    "henry": ["hank"],
+    "indira": ["indu"],
+    "kavita": ["kavi"],
+    "kavya": ["kavu"],
+    "manoj": ["manu"],
+    "meera": ["meeru"],
+    "nathaniel": ["nate"],
+    "neha": ["nehu"],
+    "nikita": ["nikki"],
+    "nisha": ["nishu"],
+    "pallavi": ["pallu"],
+    "patrick": ["pat"],
+    "peter": ["pete"],
+    "raghav": ["raghu"],
+    "rekha": ["rekhu"],
+    "sanjay": ["sanju"],
+    "seema": ["seemu"],
+    "sneha": ["snehu"],
+    "sunil": ["sonu"],
+    "sunita": ["suni"],
+    "tanvi": ["tanu"],
+    "timothy": ["tim"],
+    "varsha": ["varshu"],
+    "vincent": ["vinnie"],
+    "yamini": ["yamu"],
+}
+
+_OCR_CHAR_MAP = {"0": "O", "O": "0", "o": "0", "1": "l", "l": "1"}
+
+
+def _ocr_swap_str(rng: random.Random, text: str) -> tuple[str, bool]:
+    positions = [i for i, ch in enumerate(text) if ch in _OCR_CHAR_MAP]
+    if not positions:
+        return text, False
+    pos = rng.choice(positions)
+    chars = list(text)
+    chars[pos] = _OCR_CHAR_MAP[chars[pos]]
+    return "".join(chars), True
+
 # Extra common Indian first names (with nicknames) so nicknames occur at a realistic rate.
 EXTRA_MALE = [
     "Venkatesh",
@@ -159,7 +221,8 @@ class Person:
 
 
 class Generator:
-    def __init__(self, seed: int):
+    def __init__(self, seed: int, unseen_noise: bool = False):
+        self.unseen_noise = unseen_noise
         self.rng = random.Random(seed)
         self.fake = Faker("en_IN")
         self.fake.seed_instance(seed)
@@ -355,8 +418,53 @@ class Generator:
             out.append(self._noisy_record(p, src, counter[0]))
         return out
 
+    def _apply_ocr_swap(
+        self,
+        first: str,
+        last: str,
+        phone: str | None,
+        addr: Address | None,
+    ) -> tuple[str, str, str | None, Address | None, bool]:
+        fields = [
+            name
+            for name, val in (
+                ("first", first),
+                ("last", last),
+                ("phone", phone),
+                ("house", addr.house if addr else None),
+                ("street", addr.street if addr else None),
+                ("pincode", addr.pincode if addr else None),
+            )
+            if val and any(ch in _OCR_CHAR_MAP for ch in val)
+        ]
+        if not fields:
+            return first, last, phone, addr, False
+        n_pick = 1 if len(fields) == 1 else self.rng.randint(1, 2)
+        swapped = False
+        for target in self.rng.sample(fields, n_pick):
+            if target == "first":
+                first, changed = _ocr_swap_str(self.rng, first)
+            elif target == "last":
+                last, changed = _ocr_swap_str(self.rng, last)
+            elif target == "phone" and phone is not None:
+                phone, changed = _ocr_swap_str(self.rng, phone)
+            elif target == "house" and addr is not None:
+                house, changed = _ocr_swap_str(self.rng, addr.house)
+                addr = Address(house, addr.street, addr.city, addr.state, addr.pincode)
+            elif target == "street" and addr is not None:
+                street, changed = _ocr_swap_str(self.rng, addr.street)
+                addr = Address(addr.house, street, addr.city, addr.state, addr.pincode)
+            elif target == "pincode" and addr is not None:
+                pin, changed = _ocr_swap_str(self.rng, addr.pincode)
+                addr = Address(addr.house, addr.street, addr.city, addr.state, pin)
+            else:
+                changed = False
+            swapped = swapped or changed
+        return first, last, phone, addr, swapped
+
     def _noisy_record(self, p: Person, source: str, n: int) -> dict:
         R = NOISE_RATES
+        U = UNSEEN_NOISE_RATES
         rr = self.rng.random
         tags: list[str] = []
         rec_date = date(2015, 1, 1) + timedelta(days=self.rng.randint(0, 11 * 365))
@@ -367,9 +475,20 @@ class Generator:
         if nicks and rr() < R["nickname"]:
             first = self.rng.choice(nicks).title()
             tags.append("nickname")
+        if self.unseen_noise:
+            unseen_nicks = UNSEEN_NICKNAMES.get(first.lower())
+            if unseen_nicks and rr() < U["unseen_nickname"]:
+                first = self.rng.choice(unseen_nicks).title()
+                tags.append("unseen_nickname")
         if p.maiden and p.maiden != last and rr() < R["maiden_name"]:
             last = p.maiden
             tags.append("maiden_name")
+        if self.unseen_noise and "maiden_name" not in tags and rr() < U["surname_change"]:
+            new_last = self.rng.choices(self.surnames, weights=self.surname_w, k=1)[0]
+            while new_last == last:
+                new_last = self.rng.choices(self.surnames, weights=self.surname_w, k=1)[0]
+            last = new_last
+            tags.append("surname_change")
         if rr() < R["translit"]:
             if rr() < 0.5:
                 first = self._translit(first)
@@ -385,6 +504,9 @@ class Generator:
         if rr() < R["initial_first"]:
             first = first[0]
             tags.append("initial_first")
+        elif self.unseen_noise and rr() < U["initial_only_first"]:
+            first = f"{first[0]}."
+            tags.append("initial_only_first")
         if rr() < R["swap_names"]:
             first, last = last, first
             tags.append("swap_names")
@@ -422,9 +544,19 @@ class Generator:
                 street = street.replace(k, v)
             addr = Address(addr.house, street, addr.city, addr.state, addr.pincode)
             tags.append("address_abbrev")
+        if self.unseen_noise and addr is not None and rr() < U["flat_added"]:
+            prefix = self.rng.choice(["Flat", "Apt", "Unit"])
+            unit = f"{self.rng.randint(1, 48)}{self.rng.choice(['', 'A', 'B', 'C'])}"
+            house = f"{prefix} {unit}, {addr.house}"
+            addr = Address(house, addr.street, addr.city, addr.state, addr.pincode)
+            tags.append("flat_added")
         if rr() < R["missing_address"]:
             addr = None
             tags.append("missing_address")
+        if self.unseen_noise and rr() < U["ocr_swap"]:
+            first, last, phone, addr, swapped = self._apply_ocr_swap(first, last, phone, addr)
+            if swapped:
+                tags.append("ocr_swap")
         rid = f"{source[:3].upper()}-{n:07d}"
         row = FORMATTERS[source](self, rid, first, last, gender, dob, phone, addr, p, rec_date)
         return {
@@ -570,8 +702,8 @@ def _write(rows: dict, truth: list[dict], raw: Path, truth_path: Path) -> pl.Dat
     return t
 
 
-def generate(n_records: int, seed: int, out_dir: Path) -> dict:
-    g = Generator(seed)
+def generate(n_records: int, seed: int, out_dir: Path, unseen_noise: bool = False) -> dict:
+    g = Generator(seed, unseen_noise=unseen_noise)
     rows, truth, _people, hh = _simulate(g, n_records)
     _renumber(g, rows, truth, lambda old, n: f"{old[:3]}-{n:07d}")
     t = _write(rows, truth, out_dir / "raw", out_dir / "truth.parquet")
@@ -647,11 +779,16 @@ def main() -> None:
         metavar="N",
         help="instead of the main data, write a late batch of N records (data/late/)",
     )
+    ap.add_argument(
+        "--unseen-noise",
+        action="store_true",
+        help="inject unseen nicknames and out-of-distribution errors for robustness checks",
+    )
     a = ap.parse_args()
     if a.late_batch:
         stats = generate_late(a.late_batch, a.seed, a.out, base_records=a.n_records)
     else:
-        stats = generate(a.n_records, a.seed, a.out)
+        stats = generate(a.n_records, a.seed, a.out, unseen_noise=a.unseen_noise)
     print(stats)
 
 
