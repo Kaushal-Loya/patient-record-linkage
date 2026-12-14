@@ -9,9 +9,13 @@ candidate pair is scored by a calibrated LightGBM classifier, and the pair decis
 grouped into entities by connected components plus a consistency check. Everything runs on
 seeded synthetic data. No real patient data is used anywhere.
 
-**Deployed URL:** none yet (the API runs locally with `make up`). A Render free-tier service is
-prepared at `https://patient-record-linkage.onrender.com` and goes live once its database
-setting is saved.
+**Deployed URL:** https://patient-record-linkage.onrender.com (interactive API docs at
+[/docs](https://patient-record-linkage.onrender.com/docs), plus
+[/health](https://patient-record-linkage.onrender.com/health) and
+[/version](https://patient-record-linkage.onrender.com/version)). It serves the dev split
+(19,684 records, already linked by the committed model) from a Render free-tier web service and
+Postgres. `/match` takes about 300 ms there, against about 35 ms locally, because the
+free tier is small.
 
 **Cold starts:** the free tier puts the service to sleep after about 15 minutes without
 traffic, and the first request after that takes 30 to 60 seconds. The
@@ -179,7 +183,7 @@ tests/              unit tests (normalisation, blocking, features, rules, groupi
 These are summarised here and covered in full in [docs/limitations.md](docs/limitations.md).
 
 - The data is synthetic. Its noise model is the one we wrote, so real data will be harder.
-- Not built yet: the kickoff fifth source and a deployed URL. The
+- Not built yet: the kickoff fifth source. The hosted demo holds only the dev split, not all 200k records. The
   review queue has an API but no reviewer UI beyond the OpenAPI page.
 - A missing DOB is the weakest case: 6.6% of true pairs that involve one are missed on test.
 - Twins with similar first names are the main source of false merges.

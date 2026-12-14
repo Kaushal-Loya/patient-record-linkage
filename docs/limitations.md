@@ -45,7 +45,9 @@
   new connection (no pool). That is fine for a demo, not for production load.
 - `link_history` records reviewer changes only. A full relink overwrites the links the model
   made without keeping the previous ones.
-- Not done: deployed URL, partitioning, and pgvector retrieval. CI runs the pipeline on 20k
+- Not done: partitioning and pgvector retrieval. CI runs the pipeline on 20k
   records, not the full 200k.
 - The `/match` latency numbers come from one local run of 200 requests. There is no committed
   benchmark script.
+- The hosted demo (Render free tier) holds only the dev split, sleeps when idle (the uptime
+  workflow pings it every 10 minutes), and answers `/match` in about 300 ms rather than 35 ms.
