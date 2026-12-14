@@ -79,6 +79,11 @@ commands with the same environment variables against an empty database.
   from `RENDER_GIT_COMMIT`.
 - **Restarts:** the database already holds data, so start-up skips loading and only migrates.
 
+- **Uptime:** `.github/workflows/uptime.yml` runs every 10 minutes (and on demand from the
+  Actions tab). It calls `/health`, retrying for about 3 minutes to allow a cold start, then
+  `/version`. A failed run means the service stayed down. Set the repository variable
+  `UPTIME_BASE_URL` if the service moves.
+
 To run the same thing locally:
 `DATABASE_URL=... python -m prl.deploy build-data && python -m prl.deploy`.
 

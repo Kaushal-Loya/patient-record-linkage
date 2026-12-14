@@ -1,6 +1,7 @@
 # Patient record linkage (Track E)
 
 [![CI](https://github.com/Kaushal-Loya/patient-record-linkage/actions/workflows/ci.yml/badge.svg)](https://github.com/Kaushal-Loya/patient-record-linkage/actions/workflows/ci.yml)
+[![Uptime](https://github.com/Kaushal-Loya/patient-record-linkage/actions/workflows/uptime.yml/badge.svg)](https://github.com/Kaushal-Loya/patient-record-linkage/actions/workflows/uptime.yml)
 
 Links patient records from four source systems (clinic, lab, pharmacy, insurer) into one
 entity per real person. Records are blocked so they are never compared all against all, each
@@ -8,7 +9,15 @@ candidate pair is scored by a calibrated LightGBM classifier, and the pair decis
 grouped into entities by connected components plus a consistency check. Everything runs on
 seeded synthetic data. No real patient data is used anywhere.
 
-**Deployed URL:** none yet (the API runs locally with `make up`).
+**Deployed URL:** none yet (the API runs locally with `make up`). A Render free-tier service is
+prepared at `https://patient-record-linkage.onrender.com` and goes live once its database
+setting is saved.
+
+**Cold starts:** the free tier puts the service to sleep after about 15 minutes without
+traffic, and the first request after that takes 30 to 60 seconds. The
+[Uptime workflow](.github/workflows/uptime.yml) pings `/health` every 10 minutes to keep it
+awake and fails (GitHub emails the owner) if it stays down for about 3 minutes. GitHub runs
+scheduled workflows on a best-effort basis, so an occasional cold start can still happen.
 
 ## Results
 

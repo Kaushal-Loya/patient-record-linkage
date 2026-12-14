@@ -1,0 +1,54 @@
+name: Uptime
+
+# Pings the hosted demo's /health every 10 minutes. This does two jobs:
+# - keeps the Render free-tier service awake (it sleeps after ~15 minutes without traffic);
+# - fails the run (and GitHub emails the repo owner) if the service stays down.
+# Scheduled workflows only run from the default branch, and GitHub may delay or skip a
+# scheduled run when it is busy, so treat this as best effort, not a monitoring SLA.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # Override with a repository variable if the service moves.
+      BASE_URL: ${{ vars.UPTIME_BASE_URL || 'https://patient-record-linkage.onrender.com' }}
+    steps:
+      - name: Check /health (allows for a cold start)
+        run: |
+          # A sleeping free-tier service takes 30-60 s to wake, so try for up to ~3 minutes.
+          for attempt in 1 2 3 4 5 6; do
+            start=$(date +%s%N)
+            code=$(curl -s -o body.json -w '%{http_code}' --max-time 30 "$BASE_URL/health" || echo 000)
+            ms=$(( ($(date +%s%N) - start) / 1000000 ))
+            echo "attempt $attempt: HTTP $code in ${ms} ms"
+            if [ "$code" = "200" ] && grep -q '"status":"ok"' body.json; then
+              {
+                echo "### Up"
+                echo "\`$BASE_URL/health\` returned 200 in ${ms} ms (attempt $attempt)."
+                echo '```json'; cat body.json; echo; echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 20
+          done
+          {
+            echo "### Down"
+            echo "\`$BASE_URL/health\` did not return 200 after 6 attempts (last: HTTP $code)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::$BASE_URL/health is down (last HTTP $code)"
+          exit 1
+      - name: Check /version
+        run: curl -fsS --max-time 30 "$BASE_URL/version"
