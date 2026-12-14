@@ -57,6 +57,13 @@ docker compose exec db psql -U prl -c "select count(*) from record_entity_link" 
 | CHECK constraint violation on load | A normaliser produced an out-of-format value. The failing column names the rule. Fix it in `normalize.py`, not in SQL. |
 | `/version` shows `commit_sha: unknown` | Image built without `GIT_SHA`. Rebuild through `make api`, which passes it. |
 
+## CI
+
+`.github/workflows/ci.yml` runs on every push and pull request. It sets `N_RECORDS=20000` and
+puts data and the model in `ci-data/` and `ci-models/`, so it never touches committed splits.
+It takes about 3 minutes (most of that is installing). To reproduce it locally, run the same
+commands with the same environment variables against an empty database.
+
 ## Changing things safely
 
 - **New source:** add one adapter function and its `ADAPTERS` entry in `adapters.py`, then

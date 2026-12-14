@@ -1,5 +1,7 @@
 # Patient record linkage (Track E)
 
+[![CI](https://github.com/Kaushal-Loya/patient-record-linkage/actions/workflows/ci.yml/badge.svg)](https://github.com/Kaushal-Loya/patient-record-linkage/actions/workflows/ci.yml)
+
 Links patient records from four source systems (clinic, lab, pharmacy, insurer) into one
 entity per real person. Records are blocked so they are never compared all against all, each
 candidate pair is scored by a calibrated LightGBM classifier, and the pair decisions are
@@ -42,6 +44,12 @@ once, by the commit "Run the sealed test set once and commit predictions".
 Full reports: [reports/level1_dev.json](reports/level1_dev.json),
 [reports/level2_dev.json](reports/level2_dev.json), [reports/test.json](reports/test.json).
 Analysis: [docs/evaluation.md](docs/evaluation.md).
+
+**CI** ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs on every push. It runs
+ruff and the tests, then the whole pipeline end to end on a 20k-record dataset against a
+Postgres 16 service: generate, split, level 1, train, migrate, load, link and the late batch.
+It then runs the tests again, so the database tests (`/match` round trip, review
+accept/undo/reject) run too instead of skipping.
 
 ## Approach
 
@@ -90,7 +98,7 @@ Prerequisites: Docker, [uv](https://docs.astral.sh/uv/) and GNU make.
 cp .env.example .env     # defaults are fine for a local run
 make up                  # install, start Postgres, migrate, generate data, split, prepare,
                          # level1 report, train, load 200k rows, link, start the API on :8000
-make test                # unit tests + API smoke test
+make test                # unit tests + API smoke test (database tests run once data is linked)
 make score               # re-score the committed predictions against regenerated truth
 make evaluate            # dev metrics, error slices and ablation (about 6 minutes)
 make review-dev          # review-queue size on dev and what review could fix
@@ -162,7 +170,7 @@ tests/              unit tests (normalisation, blocking, features, rules, groupi
 These are summarised here and covered in full in [docs/limitations.md](docs/limitations.md).
 
 - The data is synthetic. Its noise model is the one we wrote, so real data will be harder.
-- Not built yet: the kickoff fifth source, CI, and a deployed URL. The
+- Not built yet: the kickoff fifth source and a deployed URL. The
   review queue has an API but no reviewer UI beyond the OpenAPI page.
 - A missing DOB is the weakest case: 6.6% of true pairs that involve one are missed on test.
 - Twins with similar first names are the main source of false merges.

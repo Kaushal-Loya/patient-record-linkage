@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: prl
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: prl
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U prl -d prl"
+          --health-interval 3s --health-retries 20
+    env:
+      # Small end-to-end run: 20k records instead of 200k so CI stays under a few minutes.
+      # It uses its own data and model folders, so committed reports and splits are untouched.
+      DATABASE_URL: postgresql://prl:ci-only@localhost:5432/prl
+      SEED: "42"
+      N_RECORDS: "20000"
+      DATA_DIR: ${{ github.workspace }}/ci-data
+      MODEL_DIR: ${{ github.workspace }}/ci-models
+      GIT_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Install (pinned)
+        run: uv sync --frozen
+      - name: Lint
+        run: uv run ruff check src tests
+      - name: Unit and API tests (no data yet)
+        run: uv run pytest -q
+      - name: Pipeline on 20k records (generate, split, prepare, level 1, train)
+        run: |
+          uv run python -m prl.generate
+          uv run python -m prl.split
+          uv run python -m prl.prepare
+          uv run python -m prl.pipeline level1
+          uv run python -m prl.pipeline train
+      - name: Database (migrate, load, link)
+        run: |
+          uv run python -m prl.db migrate
+          uv run python -m prl.db load
+          uv run python -m prl.db link
+      - name: Late batch (link incrementally, evaluate)
+        run: |
+          uv run python -m prl.generate --late-batch 500
+          uv run python -m prl.late link
+          uv run python -m prl.late evaluate
+      - name: Tests again, now with data (database tests no longer skip)
+        run: uv run pytest -q -rs

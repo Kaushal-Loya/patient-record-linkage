@@ -45,6 +45,7 @@
   new connection (no pool). That is fine for a demo, not for production load.
 - `link_history` records reviewer changes only. A full relink overwrites the links the model
   made without keeping the previous ones.
-- Not done: CI workflow, deployed URL, partitioning, and pgvector retrieval.
+- Not done: deployed URL, partitioning, and pgvector retrieval. CI runs the pipeline on 20k
+  records, not the full 200k.
 - The `/match` latency numbers come from one local run of 200 requests. There is no committed
   benchmark script.
