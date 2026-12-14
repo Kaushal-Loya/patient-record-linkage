@@ -6,7 +6,7 @@ GIT_SHA := $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
 export GIT_SHA
 RUN := uv run
 
-.PHONY: up env install db data prepare level1 train evaluate predict-test load link explain api test lint down clean
+.PHONY: up env install db data prepare level1 train evaluate predict-test score load link explain api test lint down clean
 
 up: env install db data prepare level1 train load link api   ## full run on a fresh clone
 
@@ -38,6 +38,9 @@ evaluate:               ## dev metrics, error slices and ablation (reports/level
 
 predict-test:           ## sealed test predictions (run once, at the end)
 	$(RUN) python -m prl.pipeline predict-test
+
+score:                  ## re-score the committed predictions file against regenerated truth
+	$(RUN) python -m prl.score predictions/test_predictions.csv
 
 load:                   ## load all records into source_record
 	$(RUN) python -m prl.db load

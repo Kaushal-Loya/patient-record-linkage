@@ -1,0 +1,186 @@
+{
+  "split": "test",
+  "model_version": "lgbm-v1",
+  "threshold": 0.85,
+  "records": 40864,
+  "model_grouped": {
+    "precision": 0.9982,
+    "recall": 0.9865,
+    "f1": 0.9923,
+    "true_pairs": 25549,
+    "predicted_pairs": 25250,
+    "tp_pairs": 25205
+  },
+  "baseline_exact_name_dob": {
+    "precision": 0.9976,
+    "recall": 0.3357,
+    "f1": 0.5024,
+    "true_pairs": 25549,
+    "predicted_pairs": 8598,
+    "tp_pairs": 8577
+  },
+  "grouping_stats": {
+    "edges": 25139,
+    "components_checked": 14078,
+    "cuts": 74,
+    "skipped_blocks": {
+      "name_year": 0,
+      "swap_year": 0,
+      "first_bday": 0,
+      "phone": 0,
+      "member_year": 0,
+      "name_pin": 0,
+      "dob_pin": 0,
+      "full_name": 0
+    }
+  },
+  "seconds": 8.2,
+  "slices": {
+    "lookalike_pairs_in_candidates": 12537,
+    "lookalike_false_merges": 40,
+    "lookalike_kept_apart_rate": 0.9968,
+    "lookalike_false_merges_by_relation": {
+      "twin+twin": 35,
+      "spouse+twin": 3,
+      "head+junior": 1,
+      "junior+spouse": 1
+    },
+    "missed_link_rate_by_noise": {
+      "address_abbrev": {
+        "pairs": 9028,
+        "missed_rate": 0.006
+      },
+      "missing_phone": {
+        "pairs": 7040,
+        "missed_rate": 0.0161
+      },
+      "old_address": {
+        "pairs": 6143,
+        "missed_rate": 0.0155
+      },
+      "translit": {
+        "pairs": 5814,
+        "missed_rate": 0.0105
+      },
+      "typo_first": {
+        "pairs": 5659,
+        "missed_rate": 0.0102
+      },
+      "typo_last": {
+        "pairs": 5575,
+        "missed_rate": 0.0072
+      },
+      "old_phone": {
+        "pairs": 2707,
+        "missed_rate": 0.0355
+      },
+      "missing_address": {
+        "pairs": 1986,
+        "missed_rate": 0.0156
+      },
+      "swap_names": {
+        "pairs": 1918,
+        "missed_rate": 0.0146
+      },
+      "initial_first": {
+        "pairs": 1902,
+        "missed_rate": 0.0105
+      },
+      "maiden_name": {
+        "pairs": 1674,
+        "missed_rate": 0.0185
+      },
+      "nickname": {
+        "pairs": 1596,
+        "missed_rate": 0.0188
+      },
+      "missing_gender": {
+        "pairs": 1552,
+        "missed_rate": 0.0084
+      },
+      "missing_dob": {
+        "pairs": 1334,
+        "missed_rate": 0.066
+      },
+      "dob_year_off": {
+        "pairs": 920,
+        "missed_rate": 0.0098
+      },
+      "swap_day_month": {
+        "pairs": 709,
+        "missed_rate": 0.0071
+      }
+    },
+    "errors_by_source_pair": [
+      {
+        "source_pair": "clinic+clinic",
+        "true_pairs": 1576,
+        "missed": 10,
+        "false_merges": 1
+      },
+      {
+        "source_pair": "clinic+insurer",
+        "true_pairs": 3145,
+        "missed": 25,
+        "false_merges": 3
+      },
+      {
+        "source_pair": "clinic+lab",
+        "true_pairs": 3121,
+        "missed": 37,
+        "false_merges": 8
+      },
+      {
+        "source_pair": "clinic+pharmacy",
+        "true_pairs": 3132,
+        "missed": 18,
+        "false_merges": 2
+      },
+      {
+        "source_pair": "insurer+insurer",
+        "true_pairs": 1612,
+        "missed": 5,
+        "false_merges": 0
+      },
+      {
+        "source_pair": "insurer+lab",
+        "true_pairs": 3191,
+        "missed": 36,
+        "false_merges": 11
+      },
+      {
+        "source_pair": "insurer+pharmacy",
+        "true_pairs": 3258,
+        "missed": 9,
+        "false_merges": 0
+      },
+      {
+        "source_pair": "lab+lab",
+        "true_pairs": 1601,
+        "missed": 30,
+        "false_merges": 7
+      },
+      {
+        "source_pair": "lab+pharmacy",
+        "true_pairs": 3166,
+        "missed": 30,
+        "false_merges": 13
+      },
+      {
+        "source_pair": "pharmacy+pharmacy",
+        "true_pairs": 1507,
+        "missed": 1,
+        "false_merges": 0
+      }
+    ]
+  },
+  "baseline_rules": {
+    "threshold": 5.5,
+    "precision": 0.9535,
+    "recall": 0.9656,
+    "f1": 0.9596,
+    "true_pairs": 25549,
+    "predicted_pairs": 25873,
+    "tp_pairs": 24671
+  }
+}
