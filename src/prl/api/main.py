@@ -1,4 +1,5 @@
-"""FastAPI service: POST /match, GET /entity/{id}, review queue, GET /health, GET /version.
+"""FastAPI service: POST /match, POST /link/batch, GET /entity/{id}, review queue, GET /health,
+GET /version.
 
 /match runs the same normalise -> block (SQL, indexed) -> features -> model path as the batch
 pipeline, so the online answer matches what was evaluated.
@@ -14,6 +15,7 @@ from functools import lru_cache
 from typing import Literal
 
 import polars as pl
+import psycopg
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -165,6 +167,59 @@ def _strip(c: dict) -> dict:
     out = {k: v.strip() if isinstance(v, str) else v for k, v in c.items()}
     out["first_initial"] = bool(out.get("first_n") and len(out["first_n"]) == 1)
     return out
+
+
+class BatchRecord(BaseModel):
+    record_id: str = Field(..., min_length=1, max_length=40, examples=["LAB-L000001"])
+    source: Literal["clinic", "lab", "pharmacy", "insurer"]
+    first_name: str | None = Field(None, max_length=100)
+    last_name: str | None = Field(None, max_length=100)
+    dob: date | None = None
+    gender: str | None = Field(None, pattern="^[MFmf]$")
+    phone: str | None = Field(None, max_length=20)
+    address: str | None = Field(None, max_length=300)
+    city: str | None = Field(None, max_length=100)
+    pincode: str | None = Field(None, pattern=r"^\d{6}$")
+    member_id: str | None = Field(None, max_length=20)
+    record_date: date | None = None
+
+
+class LinkBatchRequest(BaseModel):
+    records: list[BatchRecord] = Field(..., min_length=1, max_length=5000)
+
+    @model_validator(mode="after")
+    def unique_ids(self) -> LinkBatchRequest:
+        ids = [r.record_id for r in self.records]
+        if len(ids) != len(set(ids)):
+            raise ValueError("record_id values must be unique within a batch")
+        return self
+
+
+@app.post("/link/batch")
+def link_batch(req: LinkBatchRequest) -> dict:
+    """Link a late batch to the stored entities without rerunning everything: each record
+    attaches to an existing entity, starts a new one, or goes to the review queue. Records
+    already stored are skipped, so a retried batch is safe."""
+    from prl.adapters import COMMON_FIELDS
+    from prl.late import link_records
+
+    try:
+        model = get_model()
+    except FileNotFoundError as e:
+        raise HTTPException(503, "model not trained yet; run `make train`") from e
+    rows = []
+    for r in req.records:
+        d = r.model_dump()
+        d["dob"] = r.dob.isoformat() if r.dob else None
+        d["record_date"] = r.record_date.isoformat() if r.record_date else None
+        rows.append({k: d.get(k) for k in COMMON_FIELDS})
+    raw = pl.DataFrame(rows, schema={k: pl.String for k in COMMON_FIELDS})
+    try:
+        with db.connect() as conn:
+            return link_records(conn, raw, model)
+    except psycopg.Error as e:
+        log.error("link_batch_db_error", error=str(e))
+        raise HTTPException(503, "database error while linking the batch") from e
 
 
 @app.get("/entity/{entity_id}")

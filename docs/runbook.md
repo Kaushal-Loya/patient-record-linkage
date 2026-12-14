@@ -26,6 +26,9 @@ Separate targets that are not part of `make up`:
 
 - `make evaluate` writes the dev report with slices and ablation (~6 min).
 - `make review-dev` writes the review-queue report for dev (~30 s).
+- `make late-batch` generates the late batch, links it (~25 s) and evaluates it.
+  `source_record` is immutable, so a second `late link` is a no-op. To start over, run
+  `make clean up`.
 - `make predict-test` writes the sealed test predictions. Run it once only.
 - `make explain` writes the query plans.
 - `make score` re-scores the committed predictions.
@@ -78,8 +81,16 @@ curl -s -X POST localhost:8000/review/42 -H 'content-type: application/json' \
 To audit a record's changes:
 `docker compose exec db psql -U prl -c "select * from link_history where record_id = 'LAB-0001234'"`.
 
+## Linking a late batch from another system
+
+Use `POST /link/batch` with up to 5,000 common-schema records, or put source CSVs in
+`data/late/raw/` and run `python -m prl.late link`. New records attach to existing entities,
+start new ones, or land in the review queue. Nothing that is already stored is rescored or
+moved.
+
 ## Logs
 
 The pipeline and API log JSON lines to stderr. Useful events: `prepared`, `level1`,
 `trained`, `evaluate_dev`, `review_dev`, `linked_all`, `migration_applied`,
-`match_decision`, `match_db_error`, `review_decision`.
+`match_decision`, `match_db_error`, `review_decision`, `late_batch_linked`,
+`late_batch_evaluated`.

@@ -6,7 +6,7 @@ GIT_SHA := $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
 export GIT_SHA
 RUN := uv run
 
-.PHONY: up env install db data prepare level1 train evaluate review-dev predict-test score load link explain api test lint down clean
+.PHONY: up env install db data prepare level1 train evaluate review-dev late-batch predict-test score load link explain api test lint down clean
 
 up: env install db data prepare level1 train load link api   ## full run on a fresh clone
 
@@ -39,6 +39,11 @@ evaluate:               ## dev metrics, error slices and ablation (reports/level
 review-dev:             ## review-queue size on dev and what a reviewer could fix
 	$(RUN) python -m prl.pipeline review-dev
 
+late-batch:             ## kickoff: generate a late batch, link it incrementally, evaluate
+	$(RUN) python -m prl.generate --late-batch 4000
+	$(RUN) python -m prl.late link
+	$(RUN) python -m prl.late evaluate
+
 predict-test:           ## sealed test predictions (run once, at the end)
 	$(RUN) python -m prl.pipeline predict-test
 
@@ -68,4 +73,4 @@ down:
 
 clean:
 	docker compose down -v
-	rm -rf data/raw data/interim data/truth.parquet data/splits/split.parquet models/*.joblib
+	rm -rf data/raw data/interim data/late data/truth.parquet data/splits/split.parquet models/*.joblib

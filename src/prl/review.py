@@ -66,6 +66,13 @@ def replace_open_items(
     """Drop open items and insert the new ones. Pairs a reviewer already decided are kept and
     never re-queued (ON CONFLICT DO NOTHING on the record pair). Caller owns the transaction."""
     conn.execute("DELETE FROM review_item WHERE status = 'open'")
+    return insert_items(conn, items, why, model_version)
+
+
+def insert_items(
+    conn: psycopg.Connection, items: pl.DataFrame, why: list[list[str]], model_version: str
+) -> int:
+    """Add items, skipping record pairs already in the table (open or decided)."""
     n = 0
     with conn.cursor() as cur:
         for (l_id, r_id, prob, kind), rs in zip(

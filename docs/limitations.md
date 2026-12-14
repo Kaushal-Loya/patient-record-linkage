@@ -31,9 +31,14 @@
   superseded.
 - **A full relink re-applies accepted merges but not splits.** No action splits an entity, so
   a false merge that the model made can only be fixed by retraining or a manual SQL change.
-- **No incremental linking.** `prl.db link` relinks every stored record and replaces all links
-  in one transaction. The kickoff late-batch flow (link new records against stored keys without
-  a rerun) is not built. Neither is the fifth source.
+- **Late batches skip the conflict check.** A new record joins the entity it matches best,
+  but the batch path does not re-check that entity's other records against it. This costs
+  0.0035 precision against a full rerun. Stored entities are never merged by a late batch;
+  those cases go to review.
+- **The fifth source** from the kickoff is not built. It would need one adapter and a
+  migration extending the `source` CHECK.
+- `source_record` is immutable, so a late batch cannot be "unloaded" for a re-test. Use
+  `make clean up` to start over.
 - The full link run needs about 3 GB of RAM, because candidate pairs and features for 200k
   records are held in memory.
 - The candidate query sets `pg_trgm.similarity_threshold` per call, and every request opens a

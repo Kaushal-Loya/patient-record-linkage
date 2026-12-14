@@ -86,3 +86,17 @@ def test_review_decision_validates_input(body):
 
 def test_review_list_rejects_unknown_status():
     assert client.get("/review?status=maybe").status_code == 422
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"records": []},  # empty batch
+        {"records": [{"record_id": "X1", "source": "fax", "first_name": "A"}]},  # unknown source
+        {
+            "records": [{"record_id": "X1", "source": "lab"}, {"record_id": "X1", "source": "lab"}]
+        },  # duplicate IDs
+    ],
+)
+def test_link_batch_validates_input(body):
+    assert client.post("/link/batch", json=body).status_code == 422

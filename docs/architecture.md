@@ -24,6 +24,7 @@ numbers in the README.
       └───────────────────────────────────────────────────┘          │
                                                                      │
  api/main.py   POST /match: normalize ─► indexed SQL candidate query ─► features ─► model
+               POST /link/batch: set-based SQL blocking ─► score new pairs only ─► attach/new/review
                GET /review, GET /review/{id}, POST /review/{id} (accept/reject/undo)
                GET /entity/{id}, /health, /version
 ```
@@ -43,6 +44,7 @@ numbers in the README.
 | Group | `grouping.py` | scored pairs, threshold, on-demand scorer | one cluster ID per record |
 | Evaluate | `evaluate.py`, `pipeline.py` | clusters, truth | pairwise metrics, blocking report, slices |
 | Review | `review.py` | scored pairs, clusters | review items with reasons; accept, reject and undo in one transaction |
+| Late batch | `late.py` | new common-schema records | links to stored entities, new entities, review items (one transaction) |
 | Store | `db.py` | normalised records, clusters | Postgres rows, query plans |
 | Serve | `api/main.py` | one record | top-k entities with score, decision and reasons |
 

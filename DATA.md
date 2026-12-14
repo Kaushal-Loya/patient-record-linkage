@@ -102,6 +102,23 @@ useful benchmark. Generator v2 added transliteration and maiden-name noise and r
 rates. Because it re-draws every record, the split was re-sealed in the next commit, which also
 came before any model code. The test split was never opened before the final run.
 
+## Late batch (kickoff requirement)
+
+`python -m prl.generate --late-batch 4000` (run by `make late-batch`) writes
+`data/late/raw/<source>.csv` and `data/late/truth.parquet`, both git-ignored.
+
+1. It rebuilds the exact same population as the main data: same seed, same random draws.
+   Refactoring the generator kept the main files byte-identical, which we checked by sha256.
+2. It then switches to its own random stream (`seed + 7919`) and writes 4,001 records in the
+   four source formats, all with 2026 record dates:
+   - **3,000 records for existing people in dev households.** These are people who already
+     have records, so the late batch never touches the sealed test split.
+   - **1,001 records for brand-new households.** They have entity IDs starting with `L` and
+     household IDs starting with `HL`.
+3. Record IDs look like `LAB-L000123` and are shuffled the same way as the main data.
+
+The noise model and its rates are the same as the main data.
+
 ## Known gaps and biases
 
 - The noise model is ours. Real registries have error types we did not simulate, such as OCR

@@ -73,6 +73,92 @@ def connect(url: str | None = None) -> psycopg.Connection:
     return psycopg.connect(url or settings.database_url, row_factory=dict_row)
 
 
+# Set-based variant for a whole batch (late-batch linking): the batch sits in a temp table and
+# each blocking key is one join against source_record, served by the same indexes.
+BATCH_TABLE_SQL = (
+    "CREATE TEMP TABLE IF NOT EXISTS batch_key (record_id text PRIMARY KEY, last_meta text, "
+    "first_meta text, birth_year int, phone_n text, member_suffix text, dob date, "
+    "dob_swapped date, pincode text, full_name text) ON COMMIT DROP"
+)
+BATCH_CANDIDATE_SQL = """
+SELECT b.record_id AS new_id, s.record_id FROM batch_key b JOIN source_record s
+  ON s.last_meta = b.last_meta AND s.birth_year = b.birth_year
+UNION
+SELECT b.record_id, s.record_id FROM batch_key b JOIN source_record s
+  ON s.last_meta = b.first_meta AND s.birth_year = b.birth_year
+UNION
+SELECT b.record_id, s.record_id FROM batch_key b JOIN source_record s ON s.phone_n = b.phone_n
+UNION
+SELECT b.record_id, s.record_id FROM batch_key b JOIN source_record s
+  ON s.member_suffix = b.member_suffix AND s.birth_year = b.birth_year
+UNION
+SELECT b.record_id, s.record_id FROM batch_key b JOIN source_record s
+  ON s.dob IN (b.dob, b.dob_swapped) AND s.pincode = b.pincode
+UNION
+SELECT b.record_id, t.record_id FROM batch_key b CROSS JOIN LATERAL (
+  -- fuzzy name only where the DOB keys cannot help (about 6 ms per record otherwise)
+  SELECT s.record_id FROM source_record s
+  WHERE (coalesce(s.first_n, '') || ' ' || coalesce(s.last_n, '')) % b.full_name
+  ORDER BY similarity(coalesce(s.first_n, '') || ' ' || coalesce(s.last_n, ''), b.full_name)
+  DESC LIMIT 20) t
+WHERE b.dob IS NULL
+"""
+
+
+def fetch_candidates_batch(
+    conn: psycopg.Connection, norm: pl.DataFrame, explain_to: Path | None = None
+):
+    """All (new record, stored record) candidate pairs for a batch, plus the stored rows.
+
+    Must run inside a transaction (the temp table is dropped on commit)."""
+    conn.execute(
+        "SELECT set_config('pg_trgm.similarity_threshold', %s, true)", (str(TRGM_THRESHOLD),)
+    )
+    conn.execute(BATCH_TABLE_SQL)
+    cols = (
+        "record_id",
+        "last_meta",
+        "first_meta",
+        "birth_year",
+        "phone_n",
+        "member_suffix",
+        "dob",
+        "dob_swapped",
+        "pincode",
+        "full_name",
+    )
+    with conn.cursor() as cur, cur.copy(f"COPY batch_key ({', '.join(cols)}) FROM STDIN") as cp:
+        for rec in norm.iter_rows(named=True):
+            q = query_params(rec)
+            cp.write_row(
+                [
+                    rec["record_id"],
+                    q["last_meta"],
+                    q["first_meta"],
+                    q["birth_year"],
+                    q["phone_n"],
+                    q["member_suffix"],
+                    q["dob"],
+                    q["dob_swapped"],
+                    q["pincode"],
+                    q["full_name"],
+                ]
+            )
+    conn.execute("ANALYZE batch_key")
+    if explain_to is not None:
+        explain_batch(conn, explain_to)
+    pairs = [(r["new_id"], r["record_id"]) for r in conn.execute(BATCH_CANDIDATE_SQL)]
+    ids = sorted({b for _, b in pairs})
+    rows = list(
+        conn.execute(
+            f"SELECT {', '.join('s.' + c for c in RECORD_COLS)}, l.entity_id FROM source_record s "
+            "LEFT JOIN record_entity_link l USING (record_id) WHERE s.record_id = ANY(%s)",
+            (ids,),
+        )
+    )
+    return pairs, rows
+
+
 def migrate(conn: psycopg.Connection) -> list[str]:
     conn.execute(
         "CREATE TABLE IF NOT EXISTS schema_migrations "
@@ -229,6 +315,27 @@ def link_all(conn: psycopg.Connection) -> dict:
 
 
 # ----- query plans ----------------------------------------------------------------------------
+def explain_batch(conn: psycopg.Connection, out_dir: Path) -> dict:
+    """EXPLAIN ANALYZE the batch candidate query with the indexes dropped (savepoint rolled
+    back) and in place. Needs batch_key filled (inside fetch_candidates_batch)."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with conn.transaction():
+        for idx in _index_names():
+            conn.execute(f"DROP INDEX IF EXISTS {idx}")  # names come from our own files
+        before = _explain(conn, BATCH_CANDIDATE_SQL, None)
+        (out_dir / "late_batch_candidates_before.txt").write_text(before + "\n")
+        raise psycopg.Rollback()
+    after = _explain(conn, BATCH_CANDIDATE_SQL, None)
+    (out_dir / "late_batch_candidates_after.txt").write_text(after + "\n")
+    summary = {
+        "query": "late_batch_candidates",
+        "before_ms": _exec_ms(before),
+        "after_ms": _exec_ms(after),
+    }
+    (out_dir / "late_batch_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    return summary
+
+
 def _index_names() -> list[str]:
     names = []
     for path in sorted(MIGRATIONS.glob("*.sql")):

@@ -29,6 +29,12 @@ once, by the commit "Run the sealed test set once and commit predictions".
   of the items are true matches. If a reviewer resolves every item correctly, dev F1 rises
   from 0.9927 to 0.9951 ([reports/review_dev.json](reports/review_dev.json)). The full
   200k-record run queues 729 items.
+- **Late batch (kickoff requirement):** a batch of 4,001 new records was linked against
+  the 200k stored records in **25 s**, without a rerun (a full relink takes about 3 minutes).
+  On pairs involving a late record, F1 is **0.9925**, against 0.9935 for a full rerun of
+  dev plus the batch. 99.3% of late records for existing people joined a stored entity, and
+  no new person was merged into an existing patient
+  ([reports/late_batch_dev.json](reports/late_batch_dev.json)).
 - **`/match` latency:** p50 35 ms and p95 82 ms over 200 dev records against the full
   200,001-row table (local Docker Postgres, measured during the build, not by a committed
   benchmark).
@@ -66,7 +72,12 @@ Analysis: [docs/evaluation.md](docs/evaluation.md).
    entities, each with written reasons. A reviewer accepts (merges the two entities), rejects,
    or undoes an accept. Each decision runs in one transaction and is recorded in
    `link_history`.
-8. **Store and serve** ([db.py](src/prl/db.py), [api/main.py](src/prl/api/main.py)):
+8. **Late batches** ([late.py](src/prl/late.py)): new records are blocked against the stored
+   ones with one set-based SQL query, plus blocking within the batch. Only the new pairs are
+   scored. Each group of new records then attaches to the one entity it matches, starts a
+   new entity, or goes to review if it touches several entities. Stored entities are never
+   merged automatically. This is available as `make late-batch` or `POST /link/batch`.
+9. **Store and serve** ([db.py](src/prl/db.py), [api/main.py](src/prl/api/main.py)):
    PostgreSQL 16 holds immutable source records, entities, one link per record (with score
    and model version), review items and link history. `POST /match` runs the same normalise,
    block, score path, with blocking done by indexed SQL.
@@ -83,6 +94,7 @@ make test                # unit tests + API smoke test
 make score               # re-score the committed predictions against regenerated truth
 make evaluate            # dev metrics, error slices and ablation (about 6 minutes)
 make review-dev          # review-queue size on dev and what review could fix
+make late-batch          # generate a 4k late batch, link it incrementally, compare to a rerun
 make explain             # EXPLAIN ANALYZE before/after indexes -> docs/query_plans/
 ```
 
@@ -124,6 +136,7 @@ place ([docs/query_plans/](docs/query_plans/)):
 | fuzzy full name (pg_trgm `%`) | `idx_sr_name_trgm` (GIN) | Parallel Seq Scan, 150.9 ms | Bitmap Index Scan, 4.7 ms |
 | all records of an entity | `idx_link_entity` | Parallel Seq Scan, 12.9 ms | Index Scan, 0.05 ms |
 | open review items, best first | `idx_review_open` (partial) | Seq Scan + top-N sort, 0.56 ms | Index Scan, 0.04 ms |
+| late batch: all keys for 4,001 records at once | `idx_sr_name_year`, `idx_sr_name_trgm` (+ hash joins) | 39.8 s | 3.4 s |
 
 Timings are from one warm-cache run of `make explain` on a 4-core container. They vary
 between runs, but the plan shapes do not.
@@ -149,7 +162,7 @@ tests/              unit tests (normalisation, blocking, features, rules, groupi
 These are summarised here and covered in full in [docs/limitations.md](docs/limitations.md).
 
 - The data is synthetic. Its noise model is the one we wrote, so real data will be harder.
-- Not built yet: the kickoff fifth source and late batch, CI, and a deployed URL. The
+- Not built yet: the kickoff fifth source, CI, and a deployed URL. The
   review queue has an API but no reviewer UI beyond the OpenAPI page.
 - A missing DOB is the weakest case: 6.6% of true pairs that involve one are missed on test.
 - Twins with similar first names are the main source of false merges.

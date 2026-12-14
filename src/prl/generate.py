@@ -512,64 +512,126 @@ FORMATTERS = {
 }
 
 
-def generate(n_records: int, seed: int, out_dir: Path) -> dict:
-    g = Generator(seed)
+TRUTH_KEYS = ("record_id", "source", "entity_id", "household_id", "relation", "noise")
+ID_COLS = {
+    "clinic": "clinic_patient_id",
+    "lab": "lab_ref",
+    "pharmacy": "rx_customer_id",
+    "insurer": "claim_member_key",
+}
+
+
+def _simulate(g: Generator, n_records: int):
+    """Households and records until n_records exist. Returns rows, truth, people, households."""
     rows: dict[str, list[dict]] = {s: [] for s in SOURCES}
     truth: list[dict] = []
+    people: list[Person] = []
     counter = [0]
     hh = 0
     while counter[0] < n_records:
         hh += 1
         for person in g.household(hh):
+            people.append(person)
             for rec in g.records_for(person, counter):
                 rows[rec["source"]].append(rec["row"])
-                truth.append(
-                    {
-                        k: rec[k]
-                        for k in (
-                            "record_id",
-                            "source",
-                            "entity_id",
-                            "household_id",
-                            "relation",
-                            "noise",
-                        )
-                    }
-                )
-    # Renumber and shuffle so record IDs and row order carry no hint of which records belong
-    # together (sequential IDs would leak the entity through ID proximity).
+                truth.append({k: rec[k] for k in TRUTH_KEYS})
+    return rows, truth, people, hh
+
+
+def _renumber(g: Generator, rows: dict, truth: list[dict], fmt) -> None:
+    """Shuffle and renumber so record IDs and row order carry no hint of which records belong
+    together (sequential IDs would leak the entity through ID proximity). fmt(old, n) -> id."""
     order = list(range(len(truth)))
     g.rng.shuffle(order)
-    id_cols = {
-        "clinic": "clinic_patient_id",
-        "lab": "lab_ref",
-        "pharmacy": "rx_customer_id",
-        "insurer": "claim_member_key",
-    }
     remap = {}
     for new_n, i in enumerate(order, start=1):
         old = truth[i]["record_id"]
-        remap[old] = f"{old[:3]}-{new_n:07d}"
+        remap[old] = fmt(old, new_n)
     for t_row in truth:
         t_row["record_id"] = remap[t_row["record_id"]]
     for src, rs in rows.items():
         for r in rs:
-            r[id_cols[src]] = remap[r[id_cols[src]]]
-        rs.sort(key=lambda r, c=id_cols[src]: r[c])
+            r[ID_COLS[src]] = remap[r[ID_COLS[src]]]
+        rs.sort(key=lambda r, c=ID_COLS[src]: r[c])
     truth.sort(key=lambda r: r["record_id"])
-    raw = out_dir / "raw"
+
+
+def _write(rows: dict, truth: list[dict], raw: Path, truth_path: Path) -> pl.DataFrame:
     raw.mkdir(parents=True, exist_ok=True)
     for src, rs in rows.items():
+        if not rs:
+            continue
         with open(raw / f"{src}.csv", "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=list(rs[0].keys()))
             w.writeheader()
             w.writerows(rs)
     t = pl.DataFrame(truth)
-    t.write_parquet(out_dir / "truth.parquet")
+    t.write_parquet(truth_path)
+    return t
+
+
+def generate(n_records: int, seed: int, out_dir: Path) -> dict:
+    g = Generator(seed)
+    rows, truth, _people, hh = _simulate(g, n_records)
+    _renumber(g, rows, truth, lambda old, n: f"{old[:3]}-{n:07d}")
+    t = _write(rows, truth, out_dir / "raw", out_dir / "truth.parquet")
     return {
         "records": len(truth),
         "entities": t["entity_id"].n_unique(),
         "households": hh,
+        **{f"records_{s}": len(r) for s, r in rows.items()},
+    }
+
+
+LATE_SEED_OFFSET = 7919  # late batch draws from its own random stream
+
+
+def generate_late(
+    n_records: int, seed: int, out_dir: Path, base_records: int, new_share: float = 0.25
+) -> dict:
+    """A late batch arriving after the main load (kickoff requirement).
+
+    Rebuilds the exact same population as `generate` (same seed, same draws), then, from a
+    separate random stream, writes n_records new records: (1 - new_share) of them for people
+    in DEV households (so the late batch never touches the sealed test split) and the rest for
+    brand-new households. Record dates are in 2026, after the main data. Writes
+    data/late/raw/<source>.csv and data/late/truth.parquet; IDs look like LAB-L000123.
+    """
+    from prl.split import assign  # same household hash as the main split
+
+    g = Generator(seed)
+    _rows, _truth, people, hh = _simulate(g, base_records)
+    g.rng = random.Random(seed + LATE_SEED_OFFSET)
+    dev_people = [p for p in people if assign(seed, p.household_id) == "dev"]
+    rows: dict[str, list[dict]] = {s: [] for s in SOURCES}
+    truth: list[dict] = []
+    counter = [9_000_000]
+    n_existing = round(n_records * (1 - new_share))
+
+    def add(p: Person) -> None:
+        for rec in g.records_for(p, counter):
+            row = rec["row"]
+            for k in ("visit_date", "sample_date", "fill_date", "claim_date"):
+                if k in row:
+                    row[k] = date(2026, g.rng.randint(1, 11), g.rng.randint(1, 28)).isoformat()
+            rows[rec["source"]].append(row)
+            truth.append({k: rec[k] for k in TRUTH_KEYS})
+
+    while len(truth) < n_existing:
+        add(g.rng.choice(dev_people))
+    while len(truth) < n_records:
+        hh += 1
+        for p in g.household(hh):
+            p.household_id = f"HL{hh:06d}"
+            p.entity_id = "L" + p.entity_id
+            add(p)
+    _renumber(g, rows, truth, lambda old, n: f"{old[:3]}-L{n:06d}")
+    t = _write(rows, truth, out_dir / "late" / "raw", out_dir / "late" / "truth.parquet")
+    t = t.with_columns(pl.col("entity_id").str.starts_with("L").alias("new_person"))
+    return {
+        "records": t.height,
+        "for_existing_people": int((~t["new_person"]).sum()),
+        "for_new_people": int(t["new_person"].sum()),
         **{f"records_{s}": len(r) for s, r in rows.items()},
     }
 
@@ -579,8 +641,17 @@ def main() -> None:
     ap.add_argument("--n-records", type=int, default=settings.n_records)
     ap.add_argument("--seed", type=int, default=settings.seed)
     ap.add_argument("--out", type=Path, default=settings.data_dir)
+    ap.add_argument(
+        "--late-batch",
+        type=int,
+        metavar="N",
+        help="instead of the main data, write a late batch of N records (data/late/)",
+    )
     a = ap.parse_args()
-    stats = generate(a.n_records, a.seed, a.out)
+    if a.late_batch:
+        stats = generate_late(a.late_batch, a.seed, a.out, base_records=a.n_records)
+    else:
+        stats = generate(a.n_records, a.seed, a.out)
     print(stats)
 
 

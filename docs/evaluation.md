@@ -186,7 +186,35 @@ entities, and if either already held a wrong record, that error spreads to the m
 
 On the full 200k-record database run, the queue holds 729 items.
 
+## Late batch (kickoff requirement)
+
+`make late-batch` generates 4,001 new records (see [DATA.md](../DATA.md)), links them
+against the 200k stored records with `python -m prl.late link`, and then evaluates. The
+evaluation compares the stored result with a full rerun of dev plus the batch in memory,
+over dev and late records. The comparison that matters is on pairs involving at least one
+late record
+([reports/late_batch_dev.json](../reports/late_batch_dev.json)).
+
+| Method | Precision | Recall | F1 (pairs with a late record) |
+|---|---|---|---|
+| **Incremental link** (stored entities fixed) | 0.9949 | 0.9901 | **0.9925** |
+| Full rerun of dev + batch | 0.9984 | 0.9886 | 0.9935 |
+
+| | Value |
+|---|---|
+| Late records of existing people attached to a stored entity | 99.27% of 3,000 |
+| Late records of new people kept out of stored entities | 100% of 1,001 |
+| Groups of new records that touched two or more stored entities (sent to review, not merged) | 9 |
+| Review items added | 15 |
+| Incremental link time against 200k stored records | **24.6 s** (3.5 s candidate SQL, the rest scoring 217k pairs) |
+| Full relink of all ~204k records | about 3 minutes (measured on the 200k run) |
+
+The incremental path loses 0.001 F1 against a full rerun. All of the gap is precision
+(0.9949 against 0.9984). The cause is that the incremental path does not run the grouping
+conflict check inside the entity a new record joins. Its recall is slightly higher, probably for the same
+reason: without the check, nothing cuts a late record away from an entity it matched.
+
 ## What this does not show
 
 - Results on real data. The noise model is ours, so see [DATA.md](../DATA.md).
-- Robustness to the kickoff changes (fifth source, late batch). They are not built yet.
+- Robustness to the kickoff fifth source. It is not built yet.

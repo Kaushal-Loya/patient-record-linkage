@@ -1,0 +1,56 @@
+{
+  "late_records": 4001,
+  "late_records_of_existing_people": 3000,
+  "late_records_of_new_people": 1001,
+  "existing_people_attached_to_a_stored_entity": 0.9927,
+  "new_people_kept_out_of_stored_entities": 1.0,
+  "incremental": {
+    "all_dev_plus_late": {
+      "precision": 0.9968,
+      "recall": 0.9884,
+      "f1": 0.9926,
+      "true_pairs": 20309,
+      "predicted_pairs": 20138,
+      "tp_pairs": 20074
+    },
+    "pairs_with_a_late_record": {
+      "precision": 0.9949,
+      "recall": 0.9901,
+      "f1": 0.9925,
+      "true_pairs": 8157,
+      "predicted_pairs": 8117,
+      "tp_pairs": 8076
+    }
+  },
+  "full_rerun_dev_plus_late": {
+    "all_dev_plus_late": {
+      "precision": 0.9982,
+      "recall": 0.988,
+      "f1": 0.9931,
+      "true_pairs": 20309,
+      "predicted_pairs": 20102,
+      "tp_pairs": 20066
+    },
+    "pairs_with_a_late_record": {
+      "precision": 0.9984,
+      "recall": 0.9886,
+      "f1": 0.9935,
+      "true_pairs": 8157,
+      "predicted_pairs": 8077,
+      "tp_pairs": 8064
+    }
+  },
+  "seconds_full_rerun_dev_plus_late": 3.5,
+  "link_run": {
+    "new_records": 4001,
+    "attached_to_existing": 2978,
+    "new_entities": 588,
+    "records_in_new_entities": 1023,
+    "multi_entity_components": 9,
+    "review_items_added": 15,
+    "candidate_pairs": 217353,
+    "stored_candidates_fetched": 62366,
+    "seconds_candidates": 3.5,
+    "seconds_total": 24.6
+  }
+}

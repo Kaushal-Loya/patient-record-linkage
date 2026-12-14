@@ -105,6 +105,22 @@ the numbers in [query_plans/summary.json](query_plans/summary.json).
 | `idx_review_open (score DESC, review_id) WHERE status = 'open'` | `GET /review`: open items, best first, LIMIT 50 | Seq Scan + top-N sort, 0.56 ms | Index Scan, 0.04 ms (no sort) |
 | `idx_history_review (review_id)` | undo: merge rows of one review item | not measured (the table is empty until reviewers act) | |
 
+**Late-batch candidate query** (`prl.db.BATCH_CANDIDATE_SQL`, a new query pattern added for the
+kickoff requirement). The 4,001 batch records go into a temp table `batch_key`, and each
+blocking key becomes one join against `source_record`. EXPLAIN ANALYZE for the whole batch is
+in [query_plans/late_batch_candidates_after.txt](query_plans/late_batch_candidates_after.txt):
+
+- With the indexes in place, it takes **3.4 s**. Without them, it takes **39.8 s**.
+- The planner uses `idx_sr_name_year` (nested loop with Memoize) for the two surname keys and
+  the trigram GIN index for the fuzzy-name lateral join.
+- For phone, member and DOB it chooses **hash joins over one sequential scan** (about 25 ms
+  each). That is the right call for 4,000 lookups at once, and it is why the same indexes are
+  still needed for single-record `/match`, where each of those keys is an index scan.
+- Almost all of the saving comes from the trigram index. The fuzzy-name branch only runs for
+  batch records with no DOB, because it costs about 6 ms per record even with the index.
+
+No new index was needed for this query.
+
 The review-queue index saves little at 729 items. It is there because the open queue is the
 page a reviewer loads repeatedly, and the partial index stays small as items are resolved.
 

@@ -1,0 +1,92 @@
+Unique (actual time=39662.955..39771.314 rows=224635 loops=1)
+  Buffers: shared hit=1134609 read=164538, local hit=528, temp read=2586 written=2596
+  ->  Sort (actual time=39662.950..39737.308 rows=251341 loops=1)
+        Sort Key: b.record_id, s.record_id
+        Sort Method: external merge  Disk: 8384kB
+        Buffers: shared hit=1134609 read=164538, local hit=528, temp read=2586 written=2596
+        ->  Append (actual time=1064.390..39233.839 rows=251341 loops=1)
+              Buffers: shared hit=1134609 read=164538, local hit=528, temp read=1538 written=1544
+              ->  Merge Join (actual time=1064.389..1166.004 rows=201079 loops=1)
+                    Merge Cond: ((b.last_meta = s.last_meta) AND (b.birth_year = s.birth_year))
+                    Buffers: shared hit=10066 read=1638, local hit=88, temp read=769 written=772
+                    ->  Sort (actual time=804.619..805.353 rows=4001 loops=1)
+                          Sort Key: b.last_meta, b.birth_year
+                          Sort Method: quicksort  Memory: 283kB
+                          Buffers: local hit=88
+                          ->  Seq Scan on batch_key b (actual time=801.149..801.578 rows=4001 loops=1)
+                                Buffers: local hit=88
+                    ->  Materialize (actual time=259.554..323.773 rows=344366 loops=1)
+                          Buffers: shared hit=10066 read=1638, temp read=769 written=772
+                          ->  Sort (actual time=259.548..295.019 rows=203929 loops=1)
+                                Sort Key: s.last_meta, s.birth_year
+                                Sort Method: external merge  Disk: 6152kB
+                                Buffers: shared hit=10066 read=1638, temp read=769 written=772
+                                ->  Seq Scan on source_record s (actual time=0.059..70.919 rows=204002 loops=1)
+                                      Buffers: shared hit=10066 read=1638
+              ->  Merge Join (actual time=258.586..310.653 rows=17930 loops=1)
+                    Merge Cond: ((s_1.last_meta = b_1.first_meta) AND (s_1.birth_year = b_1.birth_year))
+                    Buffers: shared hit=10098 read=1606, local hit=88, temp read=769 written=772
+                    ->  Sort (actual time=254.796..288.654 rows=203933 loops=1)
+                          Sort Key: s_1.last_meta, s_1.birth_year
+                          Sort Method: external merge  Disk: 6152kB
+                          Buffers: shared hit=10098 read=1606, temp read=769 written=772
+                          ->  Seq Scan on source_record s_1 (actual time=0.062..52.906 rows=204002 loops=1)
+                                Buffers: shared hit=10098 read=1606
+                    ->  Sort (actual time=3.499..4.854 rows=20006 loops=1)
+                          Sort Key: b_1.first_meta, b_1.birth_year
+                          Sort Method: quicksort  Memory: 283kB
+                          Buffers: local hit=88
+                          ->  Seq Scan on batch_key b_1 (actual time=0.018..0.364 rows=4001 loops=1)
+                                Buffers: local hit=88
+              ->  Hash Join (actual time=1.152..115.853 rows=11830 loops=1)
+                    Hash Cond: ((s_2.phone_n)::text = b_2.phone_n)
+                    Buffers: shared hit=10130 read=1574, local hit=88
+                    ->  Seq Scan on source_record s_2 (actual time=0.021..27.728 rows=204002 loops=1)
+                          Buffers: shared hit=10130 read=1574
+                    ->  Hash (actual time=1.058..1.059 rows=3416 loops=1)
+                          Buckets: 4096  Batches: 1  Memory Usage: 216kB
+                          Buffers: local hit=88
+                          ->  Seq Scan on batch_key b_2 (actual time=0.057..0.502 rows=4001 loops=1)
+                                Buffers: local hit=88
+              ->  Hash Join (actual time=0.935..88.088 rows=6518 loops=1)
+                    Hash Cond: (((s_3.member_suffix)::text = b_3.member_suffix) AND (s_3.birth_year = b_3.birth_year))
+                    Buffers: shared hit=10162 read=1542, local hit=88
+                    ->  Seq Scan on source_record s_3 (actual time=0.009..24.196 rows=204002 loops=1)
+                          Buffers: shared hit=10162 read=1542
+                    ->  Hash (actual time=0.799..0.800 rows=2375 loops=1)
+                          Buckets: 4096  Batches: 1  Memory Usage: 162kB
+                          Buffers: local hit=88
+                          ->  Seq Scan on batch_key b_3 (actual time=0.043..0.403 rows=4001 loops=1)
+                                Buffers: local hit=88
+              ->  Hash Join (actual time=1.045..121.879 rows=12262 loops=1)
+                    Hash Cond: ((s_4.pincode)::text = b_4.pincode)
+                    Join Filter: ((s_4.dob = b_4.dob) OR (s_4.dob = b_4.dob_swapped))
+                    Rows Removed by Join Filter: 12991
+                    Buffers: shared hit=10194 read=1510, local hit=88
+                    ->  Seq Scan on source_record s_4 (actual time=0.020..27.677 rows=204002 loops=1)
+                          Buffers: shared hit=10194 read=1510
+                    ->  Hash (actual time=0.965..0.965 rows=3853 loops=1)
+                          Buckets: 4096  Batches: 1  Memory Usage: 244kB
+                          Buffers: local hit=88
+                          ->  Seq Scan on batch_key b_4 (actual time=0.044..0.441 rows=4001 loops=1)
+                                Buffers: local hit=88
+              ->  Nested Loop (actual time=363.494..37412.826 rows=1722 loops=1)
+                    Buffers: shared hit=1083959 read=156668, local hit=88
+                    ->  Seq Scan on batch_key b_5 (actual time=0.068..0.693 rows=106 loops=1)
+                          Filter: (dob IS NULL)
+                          Rows Removed by Filter: 3895
+                          Buffers: local hit=88
+                    ->  Limit (actual time=352.934..352.936 rows=16 loops=106)
+                          Buffers: shared hit=1083959 read=156668
+                          ->  Sort (actual time=352.928..352.929 rows=16 loops=106)
+                                Sort Key: (similarity(((COALESCE(s_5.first_n, ''::text) || ' '::text) || COALESCE(s_5.last_n, ''::text)), b_5.full_name)) DESC
+                                Sort Method: quicksort  Memory: 26kB
+                                Buffers: shared hit=1083959 read=156668
+                                ->  Seq Scan on source_record s_5 (actual time=32.110..352.768 rows=158 loops=106)
+                                      Filter: (((COALESCE(first_n, ''::text) || ' '::text) || COALESCE(last_n, ''::text)) % b_5.full_name)
+                                      Rows Removed by Filter: 203844
+                                      Buffers: shared hit=1083956 read=156668
+Planning:
+  Buffers: shared hit=176 read=1, local hit=1
+Planning Time: 0.937 ms
+Execution Time: 39822.096 ms

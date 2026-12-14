@@ -66,6 +66,33 @@ unreachable or no model has been trained.
 Returns every record linked to the entity, with `score`, `method`, `linked_at`, `source` and
 the raw source values. Returns `404` if the entity is unknown.
 
+## POST /link/batch
+
+Links a late batch to the stored entities without rerunning everything. It is the same code
+as `python -m prl.late link` ([src/prl/late.py](../src/prl/late.py)).
+
+```json
+{"records": [
+  {"record_id": "LAB-L000001", "source": "lab", "first_name": "Hemangini",
+   "last_name": "Sampath", "dob": "2024-09-22", "phone": "87798-20873", "pincode": "315621"}
+]}
+```
+
+Each record takes the common-schema fields: `record_id` and `source` are required, and
+`source` must be one of `clinic`, `lab`, `pharmacy` or `insurer`. A batch holds 1 to 5,000
+records, and record IDs must be unique within it.
+
+Records that are already stored are skipped, so retrying a batch is safe. The response counts
+what happened:
+
+```json
+{"new_records": 1, "attached_to_existing": 1, "new_entities": 0, "records_in_new_entities": 0,
+ "multi_entity_components": 0, "review_items_added": 0, "candidate_pairs": 10,
+ "stored_candidates_fetched": 10, "seconds_candidates": 0.1, "seconds_total": 0.9}
+```
+
+Returns `422` for invalid input and `503` if the database or the model is unavailable.
+
 ## Review queue
 
 Items are created by `python -m prl.db link` (part of `make up`). Each one is a pair of
