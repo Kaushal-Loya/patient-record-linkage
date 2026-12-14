@@ -9,7 +9,7 @@ candidate pair is scored by a calibrated LightGBM classifier, and the pair decis
 grouped into entities by connected components plus a consistency check. Everything runs on
 seeded synthetic data. No real patient data is used anywhere.
 
-**Deployed URL:** https://patient-record-linkage.onrender.com (interactive API docs at
+**Deployed URL:** https://patient-record-linkage.onrender.com (the root redirects to the interactive API docs at
 [/docs](https://patient-record-linkage.onrender.com/docs), plus
 [/health](https://patient-record-linkage.onrender.com/health) and
 [/version](https://patient-record-linkage.onrender.com/version)). It serves the dev split

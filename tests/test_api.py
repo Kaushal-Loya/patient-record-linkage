@@ -21,6 +21,12 @@ def test_version_has_sha_and_model_fields():
     assert {"commit_sha", "model_version", "threshold", "data_seed"} <= body.keys()
 
 
+def test_root_redirects_to_docs():
+    r = client.get("/", follow_redirects=False)
+    assert r.status_code in (302, 307)
+    assert r.headers["location"] == "/docs"
+
+
 def test_health_always_answers():
     r = client.get("/health")
     assert r.status_code == 200

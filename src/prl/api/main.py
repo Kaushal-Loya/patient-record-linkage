@@ -17,6 +17,7 @@ from typing import Literal
 import polars as pl
 import psycopg
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from prl import db
@@ -331,6 +332,12 @@ def review_decide(review_id: int, decision: ReviewDecision) -> dict:
         raise HTTPException(e.status, str(e)) from e
     log.info("review_decision", reviewer=decision.reviewer, **out)
     return out
+
+
+@app.get("/", include_in_schema=False)
+def root() -> RedirectResponse:
+    """Send visitors of the bare URL to the interactive API docs."""
+    return RedirectResponse(url="/docs")
 
 
 @app.get("/health")
