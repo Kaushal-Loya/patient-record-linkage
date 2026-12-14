@@ -1,0 +1,47 @@
+# AI usage
+
+## Tools
+
+- **Claude Code** (Claude Opus 5.5) was the coding agent for the generator, pipeline, database
+  layer, API, tests and first drafts of the docs. It worked from a written plan (PRD, system
+  design and tech stack) that we prepared before the build.
+- How we worked: one stage at a time (data, then split, then Level 1, then Level 2, then
+  database and API, then docs). We read every stage's numbers before starting the next one.
+  The test split was committed before any model code. Every doc number was checked against
+  `reports/*.json` and `docs/query_plans/`.
+
+## Places where the agent was wrong, and how it was caught
+
+1. **Record IDs leaked the answer.** The first generator numbered records in the order it
+   created them, so all records of one person had consecutive IDs (`CLI-0000006`,
+   `CLI-0000007`, ...) and sat next to each other in the CSVs. Any model or blocking key that
+   touched IDs or row order could have learned the truth from that. *Caught by* reading the
+   first rows of the generated CSVs before moving on. *Fix:* shuffle and renumber all
+   records after generation (`generate.py`, "Renumber and shuffle").
+
+2. **The first dataset was too easy.** With generator v1, the hand-weighted rules already
+   reached about 0.96 pairwise F1 on dev. That would have made any ML gain look trivial, and
+   the brief scores unrealistically easy data lower. *Caught by* running the baselines on dev
+   before writing any model code. *Fix:* added transliteration variants and maiden surnames
+   and raised typo rates. We then regenerated the data and re-sealed the test split in its own
+   commit, still before any model code. The rules F1 on dev dropped to 0.952 and the exact
+   baseline to 0.497. See DATA.md, "Data versions".
+
+3. **The full link run ran out of memory.** The first version of `compute_features` built a
+   Python dict per pair and then a list of lists for the matrix. That was fine for 100k dev
+   pairs, but the 200k-record production link (several million pairs) was killed by the
+   kernel. *Caught by* the out-of-memory kill during `prl.db link`, which left the link table
+   empty. *Fix:* fill a preallocated float32 matrix row by row, and drop the feature columns
+   once pairs are scored (`link(..., keep_features=False)`). Peak memory is now about 2.7 GB.
+
+Smaller slips caught in review:
+
+- The first draft of `grouping.py` called the unweighted `nx.minimum_edge_cut` and then
+  computed a weighted cut, leaving dead code. It was removed in review.
+- When measuring `/match`, the agent's own test script filled a missing surname with the first
+  name. That made only 130 of 200 dev records look like they found themselves. Re-running with
+  the record's real fields gave 200 of 200. The API was right and the harness was wrong. We
+  learned to check the measurement before blaming the system.
+- Error analysis showed that most twin false merges come from twins given the same first name
+  by the generator. That is a generator flaw the agent introduced and did not foresee. It is
+  documented in docs/limitations.md instead of being fixed after the test run.

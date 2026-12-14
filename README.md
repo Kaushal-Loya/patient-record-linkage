@@ -1,5 +1,142 @@
-# Patient record linkage
+# Patient record linkage (Track E)
 
-Work in progress: Track E (patient record matching) for the ValueHealth AI/ML hackathon.
-This first commit contains only the seeded data generator and the split script; the test set
-is sealed here, before any modelling code exists.
+Links patient records from four source systems (clinic, lab, pharmacy, insurer) into one
+entity per real person. Records are blocked so they are never compared all against all, each
+candidate pair is scored by a calibrated LightGBM classifier, and the pair decisions are
+grouped into entities by connected components plus a consistency check. Everything runs on
+seeded synthetic data. No real patient data is used anywhere.
+
+**Deployed URL:** none yet (the API runs locally with `make up`).
+
+## Results
+
+All numbers are pairwise (over pairs of records placed in the same entity). The model,
+calibration and threshold were fixed on the dev split. The sealed test split was scored
+once, by the commit "Run the sealed test set once and commit predictions".
+
+| Method | Dev P | Dev R | Dev F1 | **Test F1** |
+|---|---|---|---|---|
+| Baseline (a): exact normalised first name + surname + DOB | 0.998 | 0.331 | 0.497 | **0.502** |
+| Baseline (b) / Level 1: weighted rules, threshold 5.5 (dev) | 0.943 | 0.961 | 0.952 | **0.960** |
+| Level 2: LightGBM + grouping check, threshold 0.85 (dev) | 0.998 | 0.987 | 0.993 | **0.992** (P 0.998, R 0.987) |
+
+- **Blocking (dev):** the union of 8 keys keeps **99.07%** of true pairs and skips
+  **99.95%** of all pairs (99,287 candidates instead of 194 million).
+- **Lookalikes (test):** of the 12,537 candidate pairs that are different people in the same
+  household (twins, juniors, spouses), **99.68%** are kept apart. 35 of the 40 false merges
+  are twins.
+- **`/match` latency:** p50 35 ms and p95 82 ms over 200 dev records against the full
+  200,001-row table (local Docker Postgres, measured during the build, not by a committed
+  benchmark).
+
+Full reports: [reports/level1_dev.json](reports/level1_dev.json),
+[reports/level2_dev.json](reports/level2_dev.json), [reports/test.json](reports/test.json).
+Analysis: [docs/evaluation.md](docs/evaluation.md).
+
+## Approach
+
+1. **Generate** ([src/prl/generate.py](src/prl/generate.py)): about 200k records for 114k
+   people in 48k households. Each source writes its own CSV layout (name as one string or
+   "LAST, FIRST", DOB as DD/MM/YYYY, YYYY-MM-DD or MM-DD-YY, phone with or without +91).
+   Noise is injected at documented rates (typos, transliteration, nicknames, initials, swapped
+   names, swapped day and month, maiden names, old addresses and phones, missing fields).
+   Twins, juniors and spouses share addresses and phones on purpose. See [DATA.md](DATA.md).
+2. **Split** ([src/prl/split.py](src/prl/split.py)): by household, using a seeded hash, into
+   train 70%, dev 10% and sealed test 20%. The sealed IDs and their sha256 were committed
+   before any model code.
+3. **Adapt and normalise** ([adapters.py](src/prl/adapters.py),
+   [normalize.py](src/prl/normalize.py)): one adapter per source maps it to a common schema.
+   Normalisation handles case, accents, titles, nickname to canonical name, Metaphone codes,
+   last 10 phone digits, address abbreviations and the member-number suffix.
+4. **Block** ([blocking.py](src/prl/blocking.py)): candidate pairs come from the union of 8
+   cheap keys, so one bad field does not lose a match.
+5. **Score** ([features.py](src/prl/features.py), [model.py](src/prl/model.py)): 25 pair
+   features (Jaro-Winkler, Levenshtein, phonetic and nickname equality, swapped names, exact,
+   swapped or off-by-one DOB, age gap, phone, member, address and pincode). LightGBM is trained
+   on train-split candidate pairs, and isotonic calibration is fitted on dev.
+6. **Group** ([grouping.py](src/prl/grouping.py)): connected components over pairs with a
+   probability of at least 0.85. If a component contains any pair the model scores below 0.10,
+   it is split along the weighted minimum cut. This stops A~B~C chains from merging two people.
+7. **Store and serve** ([db.py](src/prl/db.py), [api/main.py](src/prl/api/main.py)):
+   PostgreSQL 16 holds immutable source records, entities, and one link per record (with
+   score and model version). `POST /match` runs the same normalise, block, score path, with
+   blocking done by indexed SQL.
+
+## How to run
+
+Prerequisites: Docker, [uv](https://docs.astral.sh/uv/) and GNU make.
+
+```bash
+cp .env.example .env     # defaults are fine for a local run
+make up                  # install, start Postgres, migrate, generate data, split, prepare,
+                         # level1 report, train, load 200k rows, link, start the API on :8000
+make test                # unit tests + API smoke test
+make score               # re-score the committed predictions against regenerated truth
+make evaluate            # dev metrics, error slices and ablation (about 6 minutes)
+make explain             # EXPLAIN ANALYZE before/after indexes -> docs/query_plans/
+```
+
+`make up` takes about 6 minutes on a 4-core laptop and peaks near 3 GB RAM (most of that is
+the full 200k link run). The API docs are at http://localhost:8000/docs. Details and
+troubleshooting are in [docs/runbook.md](docs/runbook.md).
+
+## Data store, schema and indexes
+
+PostgreSQL fits because every query the system runs is a keyed lookup or a join: blocking-key
+lookups, fuzzy name search (pg_trgm), all records of an entity. It also gives transactions
+for relinking and a primary key that enforces one entity per record. The schema has three
+tables ([sql/migrations/001_schema.sql](sql/migrations/001_schema.sql)):
+
+- `source_record` is immutable (enforced by a trigger). It keeps the raw JSON and the
+  normalised fields, with CHECK constraints on gender, phone, pincode, member suffix and DOB.
+- `entity` has one row per patient.
+- `record_entity_link` uses `record_id` as its PRIMARY KEY, so a record belongs to exactly one
+  entity at a time. Each row has `score`, `method` (model version and threshold) and
+  `linked_at`.
+
+Each index in [002_blocking_indexes.sql](sql/migrations/002_blocking_indexes.sql) serves one
+candidate query in `prl.db.CANDIDATE_BRANCHES`. The plans below come from EXPLAIN ANALYZE on
+the 200,001-row table, with the indexes dropped inside a rolled-back transaction and then in
+place ([docs/query_plans/](docs/query_plans/)):
+
+| Query (blocking key) | Index | Before | After |
+|---|---|---|---|
+| surname metaphone + birth year | `idx_sr_name_year` | Parallel Seq Scan, 31.2 ms | Index Scan, 0.07 ms |
+| swapped names + birth year | `idx_sr_name_year` | Parallel Seq Scan, 24.7 ms | Index Scan, 0.05 ms |
+| phone | `idx_sr_phone` (partial, NOT NULL) | Parallel Seq Scan, 23.7 ms | Index Scan, 0.06 ms |
+| member suffix + birth year | `idx_sr_member_year` (partial) | Parallel Seq Scan, 24.6 ms | Index Scan, 0.06 ms |
+| DOB (or swapped) + pincode | `idx_sr_dob_pin` | Parallel Seq Scan, 26.2 ms | Index Scan, 0.05 ms |
+| fuzzy full name (pg_trgm `%`) | `idx_sr_name_trgm` (GIN) | Seq Scan, 128.4 ms | Bitmap Index Scan, 4.8 ms |
+| all records of an entity | `idx_link_entity` | Seq Scan, 15.5 ms | Index Scan, 0.07 ms |
+
+Rationale, and why there is no partitioning, are in
+[docs/data-model.md](docs/data-model.md).
+
+## Repository layout
+
+```
+src/prl/            generate, split, adapters, normalize, blocking, features, rules, model,
+                    grouping, evaluate, pipeline (CLI), db, score, api/
+sql/migrations/     numbered schema and index migrations
+data/splits/        sealed test IDs + manifest (committed); raw data is git-ignored
+predictions/        test_predictions.csv: one entity_id per sealed test record
+reports/            JSON outputs of each pipeline stage
+docs/               architecture, data model, API, evaluation, runbook, limitations, query plans
+tests/              unit tests (normalisation, blocking, features, rules, grouping) + API smoke
+```
+
+## Known limitations
+
+These are summarised here and covered in full in [docs/limitations.md](docs/limitations.md).
+
+- The data is synthetic. Its noise model is the one we wrote, so real data will be harder.
+- Not built yet: the review queue for uncertain pairs, error analysis with 10 written
+  examples per slice, the kickoff fifth source and late batch, CI, and a deployed URL
+  (Level 3 and stretch items).
+- A missing DOB is the weakest case: 6.6% of true pairs that involve one are missed on test.
+- Twins with similar first names are the main source of false merges.
+
+## Who built what
+
+Kaushal Loya (solo) built this with Claude Code as the coding agent. See
+[AI_USAGE.md](AI_USAGE.md).

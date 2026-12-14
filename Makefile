@@ -1,5 +1,5 @@
 # One-command entry points. `make up` = everything from a fresh clone.
-include .env
+-include .env
 export
 
 GIT_SHA := $(shell git rev-parse HEAD 2>/dev/null || echo unknown)

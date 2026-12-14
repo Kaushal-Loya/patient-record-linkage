@@ -1,0 +1,70 @@
+# Runbook
+
+## Fresh setup
+
+```bash
+git clone <repo> && cd patient-record-linkage
+cp .env.example .env
+make up
+```
+
+`make up` runs these steps. Each one can be re-run on its own:
+
+| Step | Command | Time (4 cores) | Output |
+|---|---|---|---|
+| install | `uv sync --frozen` | <1 min | `.venv` with pinned deps from `uv.lock` |
+| db | `docker compose up -d --wait db` + `python -m prl.db migrate` | ~10 s | Postgres 16, schema, indexes |
+| data | `python -m prl.generate` + `python -m prl.split` | ~10 s | `data/raw/*.csv`, `data/truth.parquet`, split |
+| prepare | `python -m prl.prepare` | ~5 s | `data/interim/records.parquet` |
+| level1 | `python -m prl.pipeline level1` | ~5 s | `reports/level1_dev.json` |
+| train | `python -m prl.pipeline train` | ~1.5 min | `models/pair_model.joblib`, `reports/train.json` |
+| load | `python -m prl.db load` | ~10 s | 200,001 rows in `source_record` (skips IDs already loaded) |
+| link | `python -m prl.db link` | ~2.5 min, ~3 GB RAM | `entity`, `record_entity_link` |
+| api | `docker compose up -d --build api` | ~1 min first build | API on :8000 |
+
+Separate targets that are not part of `make up`:
+
+- `make evaluate` writes the dev report with slices and ablation (~6 min).
+- `make predict-test` writes the sealed test predictions. Run it once only.
+- `make explain` writes the query plans.
+- `make score` re-scores the committed predictions.
+- `make test` and `make lint`.
+
+To run the API outside Docker:
+`DATABASE_URL=postgresql://prl:change-me@localhost:5432/prl uv run uvicorn prl.api.main:app`.
+
+## Checks
+
+```bash
+curl -s localhost:8000/health    # {"status":"ok","database":"ok","model":"loaded"}
+curl -s localhost:8000/version   # commit_sha must match `git rev-parse HEAD`
+docker compose exec db psql -U prl -c "select count(*) from record_entity_link"   # 200001
+```
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `/health` shows `"model": "missing"`, `/match` returns 503 | No `models/pair_model.joblib`. Run `make train`. The API container mounts `./models` read-only. |
+| `/health` shows `database: error` | Postgres is not up or `DATABASE_URL` is wrong. Run `docker compose ps` and check `.env`. |
+| `make db` fails: port 5432 in use | A local Postgres is running. Stop it, or change the compose port and `DATABASE_URL`. |
+| `link` killed (out of memory) | The full 200k run needs about 3 GB RAM. Give Docker or the VM more memory, or lower `N_RECORDS` in `.env` and rerun `make data prepare` (this changes the split). |
+| `load` inserts 0 rows | The rows are already loaded. `source_record` is immutable, so for a clean reload run `make clean` (this drops the volume). |
+| CHECK constraint violation on load | A normaliser produced an out-of-format value. The failing column names the rule. Fix it in `normalize.py`, not in SQL. |
+| `/version` shows `commit_sha: unknown` | Image built without `GIT_SHA`. Rebuild through `make api`, which passes it. |
+
+## Changing things safely
+
+- **New source:** add one adapter function and its `ADAPTERS` entry in `adapters.py`, then
+  extend the `source` CHECK in a new numbered migration.
+- **New index or field:** add a new `sql/migrations/00N_*.sql` (never edit an applied one),
+  then rerun `make explain` and commit the new plans.
+- **Retraining:** `make train` overwrites the model. Bump `PairModel.version` in `model.py`
+  when features change, so `/version` and the `method` column show which model made a link.
+- **Never** run `predict-test` to compare variants. Compare on dev.
+
+## Logs
+
+The pipeline and API log JSON lines to stderr. Useful events: `prepared`, `level1`,
+`trained`, `evaluate_dev`, `linked_all`, `migration_applied`, `match_decision`,
+`match_db_error`.
