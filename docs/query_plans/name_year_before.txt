@@ -1,12 +1,12 @@
-Gather (actual time=0.496..31.201 rows=3 loops=1)
+Gather (actual time=0.219..55.373 rows=3 loops=1)
   Workers Planned: 2
   Workers Launched: 2
-  Buffers: shared hit=11434 read=38
-  ->  Parallel Seq Scan on source_record (actual time=12.757..20.660 rows=1 loops=3)
+  Buffers: shared hit=10733 read=739
+  ->  Parallel Seq Scan on source_record (actual time=14.594..45.626 rows=1 loops=3)
         Filter: ((last_meta = 'TYL'::text) AND (birth_year = '1991'::smallint))
         Rows Removed by Filter: 66666
-        Buffers: shared hit=11434 read=38
+        Buffers: shared hit=10733 read=739
 Planning:
-  Buffers: shared hit=17 dirtied=1
-Planning Time: 0.084 ms
-Execution Time: 31.218 ms
+  Buffers: shared hit=17
+Planning Time: 0.112 ms
+Execution Time: 55.392 ms

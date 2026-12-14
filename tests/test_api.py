@@ -70,3 +70,19 @@ def test_match_finds_a_stored_record():
     assert r.status_code == 200
     top = r.json()["matches"][0]
     assert top["entity_id"] == row["entity_id"] and top["decision"] == "match"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"action": "merge", "reviewer": "x"},  # unknown action
+        {"action": "accept"},  # reviewer is required
+        {"action": "accept", "reviewer": ""},  # empty reviewer
+    ],
+)
+def test_review_decision_validates_input(body):
+    assert client.post("/review/1", json=body).status_code == 422
+
+
+def test_review_list_rejects_unknown_status():
+    assert client.get("/review?status=maybe").status_code == 422

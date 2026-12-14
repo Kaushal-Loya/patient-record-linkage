@@ -1,22 +1,22 @@
-Subquery Scan on t (actual time=123.776..128.300 rows=26 loops=1)
-  Buffers: shared hit=11546
-  ->  Limit (actual time=123.774..128.295 rows=26 loops=1)
-        Buffers: shared hit=11546
-        ->  Gather Merge (actual time=123.772..128.289 rows=26 loops=1)
+Subquery Scan on t (actual time=146.295..150.867 rows=26 loops=1)
+  Buffers: shared hit=11181 read=365 written=28
+  ->  Limit (actual time=146.293..150.861 rows=26 loops=1)
+        Buffers: shared hit=11181 read=365 written=28
+        ->  Gather Merge (actual time=146.290..150.855 rows=26 loops=1)
               Workers Planned: 2
               Workers Launched: 2
-              Buffers: shared hit=11546
-              ->  Sort (actual time=121.446..121.448 rows=9 loops=3)
+              Buffers: shared hit=11181 read=365 written=28
+              ->  Sort (actual time=143.459..143.461 rows=9 loops=3)
                     Sort Key: (similarity(((COALESCE(source_record.first_n, ''::text) || ' '::text) || COALESCE(source_record.last_n, ''::text)), 'pallavi dyal'::text)) DESC
                     Sort Method: quicksort  Memory: 25kB
-                    Buffers: shared hit=11546
+                    Buffers: shared hit=11181 read=365 written=28
                     Worker 0:  Sort Method: quicksort  Memory: 25kB
                     Worker 1:  Sort Method: quicksort  Memory: 25kB
-                    ->  Parallel Seq Scan on source_record (actual time=9.569..121.377 rows=9 loops=3)
+                    ->  Parallel Seq Scan on source_record (actual time=13.441..143.364 rows=9 loops=3)
                           Filter: (((COALESCE(first_n, ''::text) || ' '::text) || COALESCE(last_n, ''::text)) % 'pallavi dyal'::text)
                           Rows Removed by Filter: 66658
-                          Buffers: shared hit=11472
+                          Buffers: shared hit=11107 read=365 written=28
 Planning:
-  Buffers: shared hit=26 read=1
-Planning Time: 3.338 ms
-Execution Time: 128.374 ms
+  Buffers: shared hit=27
+Planning Time: 0.616 ms
+Execution Time: 150.920 ms

@@ -162,9 +162,31 @@ Lab records are involved in most errors. The lab is the only source with no memb
 so a lab record loses the field that rescues pairs where name or DOB is damaged. Pairs where
 both records carry a member number (insurer and pharmacy) almost never fail.
 
+## Review queue (dev)
+
+`make review-dev` writes [reports/review_dev.json](../reports/review_dev.json). It links the
+dev split, picks review items the same way the database run does
+([src/prl/review.py](../src/prl/review.py)), and checks them against the truth.
+
+| | Value |
+|---|---|
+| Review items (one per pair of entities) | 59 |
+| Records in at least one item | 111 of 19,684 (**0.56%**, target under 5%) |
+| Items that are true matches | 69% (conflict cuts 82%, uncertain 58%) |
+| F1 with no review | 0.9927 (P 0.9981, R 0.9874) |
+| F1 if the reviewer is always right | **0.9951** (P 0.9968, R 0.9934) |
+| F1 if every item is accepted blindly | 0.9923 (P 0.9912, R 0.9934) |
+
+The queue is small because the calibrated scores are sharply two-sided: very few pairs land
+between 0.40 and 0.85. It is still useful. A correct reviewer recovers about a third of the
+missed links (recall rises from 0.9874 to 0.9934). Blindly accepting everything would undo
+that gain through false merges, so the queue needs a real decision, not a rubber stamp.
+Precision dips slightly even with a perfect reviewer. Accepting a true pair merges two whole
+entities, and if either already held a wrong record, that error spreads to the merged one.
+
+On the full 200k-record database run, the queue holds 729 items.
+
 ## What this does not show
 
 - Results on real data. The noise model is ours, so see [DATA.md](../DATA.md).
-- A review queue. Pairs with scores between 0.4 and 0.85 are labelled `review` in `/match`
-  responses but are not yet stored or routed anywhere.
 - Robustness to the kickoff changes (fifth source, late batch). They are not built yet.

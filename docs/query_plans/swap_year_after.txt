@@ -1,7 +1,7 @@
-Index Scan using idx_sr_name_year on source_record (actual time=0.043..0.044 rows=1 loops=1)
+Index Scan using idx_sr_name_year on source_record (actual time=0.020..0.020 rows=1 loops=1)
   Index Cond: ((last_meta = 'PLF'::text) AND (birth_year = '1991'::smallint))
-  Buffers: shared hit=2 read=1
+  Buffers: shared hit=3
 Planning:
   Buffers: shared hit=74
-Planning Time: 0.195 ms
-Execution Time: 0.054 ms
+Planning Time: 0.290 ms
+Execution Time: 0.035 ms

@@ -25,6 +25,10 @@ once, by the commit "Run the sealed test set once and commit predictions".
 - **Lookalikes (test):** of the 12,537 candidate pairs that are different people in the same
   household (twins, juniors, spouses), **99.68%** are kept apart. 35 of the 40 false merges
   are twins.
+- **Review queue (dev):** 59 items covering **0.56%** of records (target: under 5%). 69%
+  of the items are true matches. If a reviewer resolves every item correctly, dev F1 rises
+  from 0.9927 to 0.9951 ([reports/review_dev.json](reports/review_dev.json)). The full
+  200k-record run queues 729 items.
 - **`/match` latency:** p50 35 ms and p95 82 ms over 200 dev records against the full
   200,001-row table (local Docker Postgres, measured during the build, not by a committed
   benchmark).
@@ -57,10 +61,15 @@ Analysis: [docs/evaluation.md](docs/evaluation.md).
 6. **Group** ([grouping.py](src/prl/grouping.py)): connected components over pairs with a
    probability of at least 0.85. If a component contains any pair the model scores below 0.10,
    it is split along the weighted minimum cut. This stops A~B~C chains from merging two people.
-7. **Store and serve** ([db.py](src/prl/db.py), [api/main.py](src/prl/api/main.py)):
-   PostgreSQL 16 holds immutable source records, entities, and one link per record (with
-   score and model version). `POST /match` runs the same normalise, block, score path, with
-   blocking done by indexed SQL.
+7. **Review** ([review.py](src/prl/review.py)): pairs scored between 0.40 and 0.85, and
+   pairs the conflict check cut apart, go to a review queue. There is one item per pair of
+   entities, each with written reasons. A reviewer accepts (merges the two entities), rejects,
+   or undoes an accept. Each decision runs in one transaction and is recorded in
+   `link_history`.
+8. **Store and serve** ([db.py](src/prl/db.py), [api/main.py](src/prl/api/main.py)):
+   PostgreSQL 16 holds immutable source records, entities, one link per record (with score
+   and model version), review items and link history. `POST /match` runs the same normalise,
+   block, score path, with blocking done by indexed SQL.
 
 ## How to run
 
@@ -73,6 +82,7 @@ make up                  # install, start Postgres, migrate, generate data, spli
 make test                # unit tests + API smoke test
 make score               # re-score the committed predictions against regenerated truth
 make evaluate            # dev metrics, error slices and ablation (about 6 minutes)
+make review-dev          # review-queue size on dev and what review could fix
 make explain             # EXPLAIN ANALYZE before/after indexes -> docs/query_plans/
 ```
 
@@ -85,29 +95,38 @@ troubleshooting are in [docs/runbook.md](docs/runbook.md).
 PostgreSQL fits because every query the system runs is a keyed lookup or a join: blocking-key
 lookups, fuzzy name search (pg_trgm), all records of an entity. It also gives transactions
 for relinking and a primary key that enforces one entity per record. The schema has three
-tables ([sql/migrations/001_schema.sql](sql/migrations/001_schema.sql)):
+core tables ([sql/migrations/001_schema.sql](sql/migrations/001_schema.sql)) and two for
+review ([003_review_queue.sql](sql/migrations/003_review_queue.sql)):
 
 - `source_record` is immutable (enforced by a trigger). It keeps the raw JSON and the
   normalised fields, with CHECK constraints on gender, phone, pincode, member suffix and DOB.
 - `entity` has one row per patient.
 - `record_entity_link` uses `record_id` as its PRIMARY KEY, so a record belongs to exactly one
-  entity at a time. Each row has `score`, `method` (model version and threshold) and
-  `linked_at`.
+  entity at a time. Each row has `score`, `method` (model version and threshold, or the
+  review item that moved it) and `linked_at`.
+- `review_item` has one row per uncertain entity pair, with score, kind, reasons and status.
+  `link_history` has one row per record that a reviewer's decision moved.
 
-Each index in [002_blocking_indexes.sql](sql/migrations/002_blocking_indexes.sql) serves one
-candidate query in `prl.db.CANDIDATE_BRANCHES`. The plans below come from EXPLAIN ANALYZE on
+Each index in [002_blocking_indexes.sql](sql/migrations/002_blocking_indexes.sql) and
+[003_review_queue.sql](sql/migrations/003_review_queue.sql) serves one query the
+system runs: a candidate lookup in `prl.db.CANDIDATE_BRANCHES`, the entity lookup, or the
+review-queue page. The plans below come from EXPLAIN ANALYZE on
 the 200,001-row table, with the indexes dropped inside a rolled-back transaction and then in
 place ([docs/query_plans/](docs/query_plans/)):
 
-| Query (blocking key) | Index | Before | After |
+| Query | Index | Before | After |
 |---|---|---|---|
-| surname metaphone + birth year | `idx_sr_name_year` | Parallel Seq Scan, 31.2 ms | Index Scan, 0.07 ms |
-| swapped names + birth year | `idx_sr_name_year` | Parallel Seq Scan, 24.7 ms | Index Scan, 0.05 ms |
-| phone | `idx_sr_phone` (partial, NOT NULL) | Parallel Seq Scan, 23.7 ms | Index Scan, 0.06 ms |
-| member suffix + birth year | `idx_sr_member_year` (partial) | Parallel Seq Scan, 24.6 ms | Index Scan, 0.06 ms |
-| DOB (or swapped) + pincode | `idx_sr_dob_pin` | Parallel Seq Scan, 26.2 ms | Index Scan, 0.05 ms |
-| fuzzy full name (pg_trgm `%`) | `idx_sr_name_trgm` (GIN) | Seq Scan, 128.4 ms | Bitmap Index Scan, 4.8 ms |
-| all records of an entity | `idx_link_entity` | Seq Scan, 15.5 ms | Index Scan, 0.07 ms |
+| surname metaphone + birth year | `idx_sr_name_year` | Parallel Seq Scan, 55.4 ms | Index Scan, 0.05 ms |
+| swapped names + birth year | `idx_sr_name_year` | Parallel Seq Scan, 26.5 ms | Index Scan, 0.04 ms |
+| phone | `idx_sr_phone` (partial, NOT NULL) | Parallel Seq Scan, 31.7 ms | Index Scan, 0.10 ms |
+| member suffix + birth year | `idx_sr_member_year` (partial) | Parallel Seq Scan, 34.7 ms | Index Scan, 0.11 ms |
+| DOB (or swapped) + pincode | `idx_sr_dob_pin` | Parallel Seq Scan, 32.2 ms | Index Scan, 0.05 ms |
+| fuzzy full name (pg_trgm `%`) | `idx_sr_name_trgm` (GIN) | Parallel Seq Scan, 150.9 ms | Bitmap Index Scan, 4.7 ms |
+| all records of an entity | `idx_link_entity` | Parallel Seq Scan, 12.9 ms | Index Scan, 0.05 ms |
+| open review items, best first | `idx_review_open` (partial) | Seq Scan + top-N sort, 0.56 ms | Index Scan, 0.04 ms |
+
+Timings are from one warm-cache run of `make explain` on a 4-core container. They vary
+between runs, but the plan shapes do not.
 
 Rationale, and why there is no partitioning, are in
 [docs/data-model.md](docs/data-model.md).
@@ -130,9 +149,8 @@ tests/              unit tests (normalisation, blocking, features, rules, groupi
 These are summarised here and covered in full in [docs/limitations.md](docs/limitations.md).
 
 - The data is synthetic. Its noise model is the one we wrote, so real data will be harder.
-- Not built yet: the review queue for uncertain pairs, error analysis with 10 written
-  examples per slice, the kickoff fifth source and late batch, CI, and a deployed URL
-  (Level 3 and stretch items).
+- Not built yet: the kickoff fifth source and late batch, CI, and a deployed URL. The
+  review queue has an API but no reviewer UI beyond the OpenAPI page.
 - A missing DOB is the weakest case: 6.6% of true pairs that involve one are missed on test.
 - Twins with similar first names are the main source of false merges.
 

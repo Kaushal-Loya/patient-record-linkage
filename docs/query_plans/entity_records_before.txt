@@ -1,12 +1,17 @@
-Seq Scan on record_entity_link (actual time=0.030..15.504 rows=1 loops=1)
-  Filter: (entity_id = $0)
-  Rows Removed by Filter: 200000
-  Buffers: shared hit=2055 read=21 dirtied=2007
+Gather (actual time=10.633..12.923 rows=1 loops=1)
+  Workers Planned: 2
+  Params Evaluated: $0
+  Workers Launched: 2
+  Buffers: shared hit=1530 read=2618
   InitPlan 1 (returns $0)
-    ->  Index Scan using record_entity_link_pkey on record_entity_link record_entity_link_1 (actual time=0.019..0.021 rows=1 loops=1)
+    ->  Index Scan using record_entity_link_pkey on record_entity_link record_entity_link_1 (actual time=0.022..0.023 rows=1 loops=1)
           Index Cond: (record_id = 'CLI-0000011'::text)
-          Buffers: shared hit=1 read=3
+          Buffers: shared hit=4
+  ->  Parallel Seq Scan on record_entity_link (actual time=5.887..7.950 rows=0 loops=3)
+        Filter: (entity_id = $0)
+        Rows Removed by Filter: 66667
+        Buffers: shared hit=1526 read=2618
 Planning:
-  Buffers: shared hit=22 read=1
-Planning Time: 0.128 ms
-Execution Time: 15.521 ms
+  Buffers: shared hit=23
+Planning Time: 0.230 ms
+Execution Time: 12.948 ms

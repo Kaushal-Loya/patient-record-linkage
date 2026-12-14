@@ -19,12 +19,13 @@ make up
 | level1 | `python -m prl.pipeline level1` | ~5 s | `reports/level1_dev.json` |
 | train | `python -m prl.pipeline train` | ~1.5 min | `models/pair_model.joblib`, `reports/train.json` |
 | load | `python -m prl.db load` | ~10 s | 200,001 rows in `source_record` (skips IDs already loaded) |
-| link | `python -m prl.db link` | ~2.5 min, ~3 GB RAM | `entity`, `record_entity_link` |
+| link | `python -m prl.db link` | ~3 min, ~3 GB RAM | `entity`, `record_entity_link`, open `review_item` rows (accepted merges re-applied) |
 | api | `docker compose up -d --build api` | ~1 min first build | API on :8000 |
 
 Separate targets that are not part of `make up`:
 
 - `make evaluate` writes the dev report with slices and ablation (~6 min).
+- `make review-dev` writes the review-queue report for dev (~30 s).
 - `make predict-test` writes the sealed test predictions. Run it once only.
 - `make explain` writes the query plans.
 - `make score` re-scores the committed predictions.
@@ -63,8 +64,22 @@ docker compose exec db psql -U prl -c "select count(*) from record_entity_link" 
   when features change, so `/version` and the `method` column show which model made a link.
 - **Never** run `predict-test` to compare variants. Compare on dev.
 
+## Working the review queue
+
+```bash
+curl -s 'localhost:8000/review?limit=10'                      # open items, best first
+curl -s localhost:8000/review/42                              # side-by-side comparison
+curl -s -X POST localhost:8000/review/42 -H 'content-type: application/json' \
+     -d '{"action":"accept","reviewer":"your.name","note":"same member number"}'
+curl -s -X POST localhost:8000/review/42 -H 'content-type: application/json' \
+     -d '{"action":"undo","reviewer":"your.name"}'           # changed your mind
+```
+
+To audit a record's changes:
+`docker compose exec db psql -U prl -c "select * from link_history where record_id = 'LAB-0001234'"`.
+
 ## Logs
 
 The pipeline and API log JSON lines to stderr. Useful events: `prepared`, `level1`,
-`trained`, `evaluate_dev`, `linked_all`, `migration_applied`, `match_decision`,
-`match_db_error`.
+`trained`, `evaluate_dev`, `review_dev`, `linked_all`, `migration_applied`,
+`match_decision`, `match_db_error`, `review_decision`.

@@ -1,0 +1,8 @@
+Limit (actual time=0.013..0.029 rows=50 loops=1)
+  Buffers: shared hit=4
+  ->  Index Scan using idx_review_open on review_item (actual time=0.012..0.023 rows=50 loops=1)
+        Buffers: shared hit=4
+Planning:
+  Buffers: shared hit=20
+Planning Time: 0.147 ms
+Execution Time: 0.042 ms

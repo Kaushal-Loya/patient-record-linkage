@@ -1,0 +1,14 @@
+Limit (actual time=0.526..0.537 rows=50 loops=1)
+  Buffers: shared hit=22
+  ->  Sort (actual time=0.524..0.527 rows=50 loops=1)
+        Sort Key: score DESC, review_id
+        Sort Method: top-N heapsort  Memory: 28kB
+        Buffers: shared hit=22
+        ->  Seq Scan on review_item (actual time=0.013..0.312 rows=728 loops=1)
+              Filter: (status = 'open'::text)
+              Rows Removed by Filter: 1
+              Buffers: shared hit=19
+Planning:
+  Buffers: shared hit=58
+Planning Time: 0.242 ms
+Execution Time: 0.557 ms

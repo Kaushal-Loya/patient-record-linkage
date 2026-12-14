@@ -53,7 +53,8 @@ Response:
 (The IDs and numbers in this example are illustrative.)
 
 `decision` is `match` when score ≥ the model threshold (0.85), `review` when score ≥ 0.4, and
-`non-match` otherwise. The `review` label is informational only: no review queue is stored yet.
+`non-match` otherwise. A one-off `/match` call does not create a review item. Review items
+come from the batch link run (see below).
 `reasons` lists the field agreements and disagreements behind the score. Each decision is
 logged as a JSON line (`match_decision`) with the candidate count, latency and top results.
 
@@ -64,6 +65,49 @@ unreachable or no model has been trained.
 
 Returns every record linked to the entity, with `score`, `method`, `linked_at`, `source` and
 the raw source values. Returns `404` if the entity is unknown.
+
+## Review queue
+
+Items are created by `python -m prl.db link` (part of `make up`). Each one is a pair of
+entities the model was unsure about. The `kind` is `uncertain` (score 0.40 to 0.85) or
+`conflict_cut` (scored as a match, but the grouping conflict check split it).
+
+### GET /review?status=open&limit=50&offset=0
+
+Lists items, highest score first. `status` is one of `open`, `accepted`, `rejected` or
+`superseded`, and `limit` is 1 to 500.
+
+```json
+{"status": "open", "total": 729, "items": [
+  {"review_id": 1, "record_a": "CLI-0012800", "record_b": "INS-0064927", "score": 1.0,
+   "kind": "conflict_cut",
+   "reasons": ["same given name (after nickname mapping)", "surname sounds the same",
+               "same phone", "member number suffix matches"],
+   "status": "open", "created_at": "...", "resolved_by": null, "resolved_at": null}]}
+```
+
+### GET /review/{review_id}
+
+Returns the item plus a field-by-field `comparison`. Each field shows the raw values from
+both records and `same_after_normalising`, which is true, false, or null when either side is
+missing. The response also includes both current entities and their sizes. Returns `404` if
+the item is unknown.
+
+### POST /review/{review_id}
+
+```json
+{"action": "accept", "reviewer": "data.steward", "note": "same member number"}
+```
+
+| action | Effect (one transaction each) |
+|---|---|
+| `accept` | Merges the two entities. Every record of the higher entity ID moves into the lower one, with a `link_history` row per record. The emptied entity is deleted. Other open items whose records now share one entity are marked `superseded`. |
+| `reject` | Marks the item rejected and changes no links. A relink will not queue this pair again. |
+| `undo` | Reverses the latest merge of an accepted item from `link_history`, recreating the old entity, and reopens the item. |
+
+Returns `409` when the action does not fit the item's state (for example, accepting an item
+that is already decided, or undoing one that was never accepted), `404` for an unknown item,
+and `422` for an invalid body. Each decision is logged as `review_decision`.
 
 ## GET /health
 

@@ -21,6 +21,7 @@ import polars as pl
 import psycopg
 from psycopg.rows import dict_row
 
+from prl import review
 from prl.config import ROOT, settings
 from prl.logging import get_logger
 
@@ -146,9 +147,15 @@ def fetch_candidates(conn: psycopg.Connection, rec: dict, limit: int = 500) -> l
 
 
 def write_links(
-    conn: psycopg.Connection, clusters: pl.DataFrame, scores: dict[str, float], method: str
+    conn: psycopg.Connection,
+    clusters: pl.DataFrame,
+    scores: dict[str, float],
+    method: str,
+    then=None,
 ) -> int:
-    """Replace all links with a fresh run, in one transaction (entity + link rows)."""
+    """Replace all links with a fresh run, in one transaction (entity + link rows).
+
+    `then(conn)` runs inside the same transaction (review queue refresh)."""
     with conn.transaction():
         conn.execute("DELETE FROM record_entity_link")
         conn.execute("DELETE FROM entity")
@@ -161,6 +168,8 @@ def write_links(
             ) as cp:
                 for rid, eid in clusters.iter_rows():
                     cp.write_row([rid, eid, scores.get(rid), method])
+        if then is not None:
+            then(conn)
     conn.execute("ANALYZE entity")
     conn.execute("ANALYZE record_entity_link")
     conn.commit()
@@ -198,10 +207,20 @@ def link_all(conn: psycopg.Connection) -> dict:
         if cmap[a] == cmap[b]:
             best[a] = max(best.get(a, 0.0), p)
             best[b] = max(best.get(b, 0.0), p)
-    n = write_links(conn, clusters, best, f"{model.version}@{model.threshold}")
+    method = f"{model.version}@{model.threshold}"
+    items = review.select_review_pairs(feats, clusters, model.threshold)
+    why = review.explain_pairs(items, recs)
+    counts: dict[str, int] = {}
+
+    def refresh_review(c: psycopg.Connection) -> None:
+        counts["review_items"] = review.replace_open_items(c, items, why, method)
+        counts["reapplied_accepted"] = review.reapply_accepted(c)
+
+    n = write_links(conn, clusters, best, method, then=refresh_review)
     out = {
         "records": n,
         "entities": clusters["cluster_id"].n_unique(),
+        **counts,
         "seconds": round(time.time() - t0, 1),
         **{k: v for k, v in stats.items() if k != "skipped_blocks"},
     }
@@ -211,8 +230,11 @@ def link_all(conn: psycopg.Connection) -> dict:
 
 # ----- query plans ----------------------------------------------------------------------------
 def _index_names() -> list[str]:
-    sql = (MIGRATIONS / "002_blocking_indexes.sql").read_text()
-    return re.findall(r"CREATE INDEX (\w+)", sql)
+    names = []
+    for path in sorted(MIGRATIONS.glob("*.sql")):
+        if path.name >= "002":
+            names += re.findall(r"CREATE INDEX (\w+)", path.read_text())
+    return names
 
 
 def _explain(conn: psycopg.Connection, sql: str, params: dict) -> str:
@@ -248,7 +270,11 @@ def explain_all(conn: psycopg.Connection, sample_record_id: str | None = None) -
         "SELECT record_id FROM record_entity_link WHERE entity_id = "
         "(SELECT entity_id FROM record_entity_link WHERE record_id = %(rid)s)"
     )
-    queries = {**CANDIDATE_BRANCHES, "entity_records": entity_sql}
+    review_sql = (
+        "SELECT review_id, record_a, record_b, score FROM review_item WHERE status = 'open' "
+        "ORDER BY score DESC, review_id LIMIT 50"
+    )
+    queries = {**CANDIDATE_BRANCHES, "entity_records": entity_sql, "review_open": review_sql}
     params = {**params, "rid": sample_record_id}
     summary = []
     for name, sql in queries.items():

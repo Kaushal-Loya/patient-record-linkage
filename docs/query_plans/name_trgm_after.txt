@@ -1,20 +1,20 @@
-Subquery Scan on t (actual time=4.692..4.700 rows=26 loops=1)
-  Buffers: shared hit=385 read=46
-  ->  Limit (actual time=4.689..4.694 rows=26 loops=1)
-        Buffers: shared hit=385 read=46
-        ->  Sort (actual time=4.687..4.689 rows=26 loops=1)
+Subquery Scan on t (actual time=4.604..4.618 rows=26 loops=1)
+  Buffers: shared hit=431
+  ->  Limit (actual time=4.602..4.612 rows=26 loops=1)
+        Buffers: shared hit=431
+        ->  Sort (actual time=4.600..4.607 rows=26 loops=1)
               Sort Key: (similarity(((COALESCE(source_record.first_n, ''::text) || ' '::text) || COALESCE(source_record.last_n, ''::text)), 'pallavi dyal'::text)) DESC
               Sort Method: quicksort  Memory: 26kB
-              Buffers: shared hit=385 read=46
-              ->  Bitmap Heap Scan on source_record (actual time=3.468..4.674 rows=26 loops=1)
+              Buffers: shared hit=431
+              ->  Bitmap Heap Scan on source_record (actual time=3.295..4.585 rows=26 loops=1)
                     Recheck Cond: (((COALESCE(first_n, ''::text) || ' '::text) || COALESCE(last_n, ''::text)) % 'pallavi dyal'::text)
                     Rows Removed by Index Recheck: 335
                     Heap Blocks: exact=354
-                    Buffers: shared hit=385 read=46
-                    ->  Bitmap Index Scan on idx_sr_name_trgm (actual time=3.380..3.380 rows=361 loops=1)
+                    Buffers: shared hit=431
+                    ->  Bitmap Index Scan on idx_sr_name_trgm (actual time=3.187..3.187 rows=361 loops=1)
                           Index Cond: (((COALESCE(first_n, ''::text) || ' '::text) || COALESCE(last_n, ''::text)) % 'pallavi dyal'::text)
-                          Buffers: shared hit=31 read=46
+                          Buffers: shared hit=77
 Planning:
-  Buffers: shared hit=86 read=3 dirtied=1
-Planning Time: 1.099 ms
-Execution Time: 4.817 ms
+  Buffers: shared hit=89
+Planning Time: 0.880 ms
+Execution Time: 4.703 ms

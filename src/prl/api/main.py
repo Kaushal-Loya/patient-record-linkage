@@ -1,4 +1,4 @@
-"""FastAPI service: POST /match, GET /entity/{id}, GET /health, GET /version.
+"""FastAPI service: POST /match, GET /entity/{id}, review queue, GET /health, GET /version.
 
 /match runs the same normalise -> block (SQL, indexed) -> features -> model path as the batch
 pipeline, so the online answer matches what was evaluated.
@@ -11,17 +11,20 @@ import subprocess
 import time
 from datetime import date
 from functools import lru_cache
+from typing import Literal
 
 import polars as pl
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from prl import db
 from prl.config import ROOT, settings
+from prl.explain import reasons
 from prl.features import pair_features
 from prl.logging import get_logger
 from prl.model import PairModel
 from prl.normalize import normalize_record
+from prl.review import ReviewError, resolve
 
 log = get_logger("prl.api")
 app = FastAPI(
@@ -93,48 +96,6 @@ def git_sha() -> str:
         ).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return "unknown"
-
-
-def reasons(f: dict) -> list[str]:
-    out = []
-
-    def yes(k):
-        return f.get(k) == 1.0
-
-    def no(k):
-        return f.get(k) == 0.0
-
-    if yes("dob_exact"):
-        out.append("same date of birth")
-    elif yes("dob_swap"):
-        out.append("date of birth matches with day and month swapped")
-    elif yes("dob_year_off1"):
-        out.append("date of birth differs only in year (by one)")
-    elif no("dob_exact"):
-        out.append("date of birth differs")
-    if yes("first_canon_eq"):
-        out.append("same given name (after nickname mapping)")
-    elif (f.get("first_jw") or 0) >= 0.9:
-        out.append("given name spelled similarly")
-    elif yes("initial_compat"):
-        out.append("given-name initial matches")
-    if (f.get("cross_jw") or 0) >= 0.9 and (f.get("first_jw") or 1) < 0.8:
-        out.append("first and last names appear swapped")
-    if yes("last_meta_eq"):
-        out.append("surname sounds the same")
-    elif no("last_meta_eq"):
-        out.append("surname differs")
-    for k, msg_yes, msg_no in (
-        ("phone_eq", "same phone", "different phone"),
-        ("member_eq", "member number suffix matches", "member number differs"),
-        ("gender_eq", None, "gender differs"),
-        ("pincode_eq", "same pincode", None),
-    ):
-        if yes(k) and msg_yes:
-            out.append(msg_yes)
-        elif no(k) and msg_no:
-            out.append(msg_no)
-    return out
 
 
 @app.post("/match", response_model=MatchResponse)
@@ -220,6 +181,101 @@ def entity(entity_id: str) -> dict:
     if not rows:
         raise HTTPException(404, f"entity {entity_id} not found")
     return {"entity_id": entity_id, "records": rows}
+
+
+# Raw field shown to the reviewer -> normalised column used to decide "same".
+REVIEW_FIELDS = {
+    "first_name": "first_n",
+    "last_name": "last_n",
+    "dob": "dob",
+    "gender": "gender",
+    "phone": "phone_n",
+    "address": "address_n",
+    "pincode": "pincode",
+    "member_id": "member_suffix",
+    "source": None,
+    "record_date": None,
+}
+
+
+class ReviewDecision(BaseModel):
+    action: Literal["accept", "reject", "undo"]
+    reviewer: str = Field(..., min_length=1, max_length=100, examples=["data.steward"])
+    note: str | None = Field(None, max_length=1000)
+
+
+@app.get("/review")
+def review_list(
+    status: Literal["open", "accepted", "rejected", "superseded"] = "open",
+    limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+) -> dict:
+    """Review items, highest model score first (the most likely matches on top)."""
+    with db.connect() as conn:
+        rows = list(
+            conn.execute(
+                "SELECT review_id, record_a, record_b, score, kind, reasons, status, created_at, "
+                "resolved_by, resolved_at FROM review_item WHERE status = %(s)s "
+                "ORDER BY score DESC, review_id LIMIT %(lim)s OFFSET %(off)s",
+                {"s": status, "lim": limit, "off": offset},
+            )
+        )
+        total = conn.execute(
+            "SELECT count(*) AS n FROM review_item WHERE status = %s", (status,)
+        ).fetchone()["n"]
+    return {"status": status, "total": total, "items": rows}
+
+
+@app.get("/review/{review_id}")
+def review_detail(review_id: int) -> dict:
+    """One item with a field-by-field comparison of the two records and their entities."""
+    with db.connect() as conn:
+        item = conn.execute(
+            "SELECT * FROM review_item WHERE review_id = %s", (review_id,)
+        ).fetchone()
+        if item is None:
+            raise HTTPException(404, f"review item {review_id} not found")
+        recs = {
+            r["record_id"]: r
+            for r in conn.execute(
+                "SELECT s.record_id, s.raw, s.first_n, s.last_n, s.dob, s.gender, s.phone_n, "
+                "s.address_n, s.pincode, s.member_suffix, l.entity_id, "
+                "(SELECT count(*) FROM record_entity_link x WHERE x.entity_id = l.entity_id) "
+                "AS entity_size FROM source_record s "
+                "LEFT JOIN record_entity_link l USING (record_id) WHERE s.record_id IN (%s, %s)",
+                (item["record_a"], item["record_b"]),
+            )
+        }
+    a, b = recs[item["record_a"]], recs[item["record_b"]]
+
+    def same(col: str | None):
+        if col is None or a[col] is None or b[col] is None:
+            return None
+        return a[col] == b[col]
+
+    comparison = [
+        {"field": f, "a": a["raw"].get(f), "b": b["raw"].get(f), "same_after_normalising": same(c)}
+        for f, c in REVIEW_FIELDS.items()
+    ]
+    return {
+        **item,
+        "comparison": comparison,
+        "entity_a": {"entity_id": a["entity_id"], "records": a["entity_size"]},
+        "entity_b": {"entity_id": b["entity_id"], "records": b["entity_size"]},
+    }
+
+
+@app.post("/review/{review_id}")
+def review_decide(review_id: int, decision: ReviewDecision) -> dict:
+    """accept merges the two entities, reject keeps them apart, undo reverses an accept.
+    Each runs in one transaction and writes link_history."""
+    try:
+        with db.connect() as conn:
+            out = resolve(conn, review_id, decision.action, decision.reviewer, decision.note)
+    except ReviewError as e:
+        raise HTTPException(e.status, str(e)) from e
+    log.info("review_decision", reviewer=decision.reviewer, **out)
+    return out
 
 
 @app.get("/health")

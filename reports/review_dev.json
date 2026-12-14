@@ -1,0 +1,46 @@
+{
+  "split": "dev",
+  "review_band": [
+    0.4,
+    0.85
+  ],
+  "records": 19684,
+  "review_items": 59,
+  "records_in_review": 111,
+  "share_of_records_in_review": 0.0056,
+  "items_that_are_true_matches": 0.6949,
+  "by_kind": {
+    "conflict_cut": {
+      "items": 28,
+      "true_match_share": 0.8214
+    },
+    "uncertain": {
+      "items": 31,
+      "true_match_share": 0.5806
+    }
+  },
+  "f1_no_review": {
+    "precision": 0.9981,
+    "recall": 0.9874,
+    "f1": 0.9927,
+    "true_pairs": 12152,
+    "predicted_pairs": 12022,
+    "tp_pairs": 11999
+  },
+  "f1_if_reviewer_is_always_right": {
+    "precision": 0.9968,
+    "recall": 0.9934,
+    "f1": 0.9951,
+    "true_pairs": 12152,
+    "predicted_pairs": 12111,
+    "tp_pairs": 12072
+  },
+  "f1_if_every_item_is_accepted": {
+    "precision": 0.9912,
+    "recall": 0.9934,
+    "f1": 0.9923,
+    "true_pairs": 12152,
+    "predicted_pairs": 12179,
+    "tp_pairs": 12072
+  }
+}

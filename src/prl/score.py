@@ -23,8 +23,9 @@ def score(pred_path: Path, data_dir: Path) -> dict:
     sealed = pl.read_csv(data_dir / "splits" / "test_record_ids.csv")["record_id"]
     if set(pred["record_id"]) != set(sealed) or pred["record_id"].n_unique() != pred.height:
         raise SystemExit("predictions must list every sealed test record exactly once")
-    truth = pl.read_parquet(data_dir / "truth.parquet").join(pred.select("record_id"),
-                                                             on="record_id")
+    truth = pl.read_parquet(data_dir / "truth.parquet").join(
+        pred.select("record_id"), on="record_id"
+    )
     return pairwise_scores(pred.rename({"entity_id": "cluster_id"}), truth)
 
 

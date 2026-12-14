@@ -4,6 +4,7 @@
                                             pair precision/recall, exact-match baseline
   python -m prl.pipeline train              Level 2: train on train, calibrate + tune on dev
   python -m prl.pipeline evaluate-dev       Level 2 metrics, slices and ablation on dev
+  python -m prl.pipeline review-dev         review-queue size and what review could fix (dev)
   python -m prl.pipeline predict-test       Run ONCE at the end: sealed test predictions
 
 The sealed test split is only read by predict-test.
@@ -293,6 +294,58 @@ def _ablation(recs: pl.DataFrame, truth: pl.DataFrame) -> dict:
     return out
 
 
+def cmd_review_dev() -> dict:
+    """How big is the review queue on dev, and what could a reviewer fix with it?"""
+    import networkx as nx
+
+    from prl.review import REVIEW_LOW, select_review_pairs
+
+    model = PairModel.load(settings.model_dir)
+    recs, truth = _split("dev")
+    clusters, feats, _ = link(recs, model, keep_features=False)
+    items = select_review_pairs(feats, clusters, model.threshold)
+    ent = dict(truth.select("record_id", "entity_id").iter_rows())
+    items = items.with_columns(
+        pl.Series("is_match", [ent[a] == ent[b] for a, b in items.select("l", "r").iter_rows()])
+    )
+    in_review = set(items["l"]) | set(items["r"])
+
+    def merged(accept: pl.DataFrame) -> pl.DataFrame:
+        g = nx.Graph()
+        g.add_nodes_from(clusters["cluster_id"].unique().to_list())
+        g.add_edges_from(accept.select("cluster_l", "cluster_r").rows())
+        new = {c: "ENT-" + min(comp) for comp in nx.connected_components(g) for c in comp}
+        return clusters.with_columns(pl.col("cluster_id").replace_strict(new))
+
+    by_kind = {
+        k: {"items": int(n), "true_match_share": round(float(m), 4)}
+        for k, n, m in items.group_by("kind")
+        .agg(pl.len(), pl.col("is_match").mean())
+        .sort("kind")
+        .iter_rows()
+    }
+    report = {
+        "split": "dev",
+        "review_band": [REVIEW_LOW, model.threshold],
+        "records": recs.height,
+        "review_items": items.height,
+        "records_in_review": len(in_review),
+        "share_of_records_in_review": round(len(in_review) / recs.height, 4),
+        "items_that_are_true_matches": round(float(items["is_match"].mean()), 4)
+        if items.height
+        else None,
+        "by_kind": by_kind,
+        "f1_no_review": pairwise_scores(clusters, truth),
+        "f1_if_reviewer_is_always_right": pairwise_scores(
+            merged(items.filter(pl.col("is_match"))), truth
+        ),
+        "f1_if_every_item_is_accepted": pairwise_scores(merged(items), truth),
+    }
+    _write("review_dev.json", report)
+    log.info("review_dev", items=items.height, share=report["share_of_records_in_review"])
+    return report
+
+
 def cmd_predict_test() -> dict:
     """Sealed test: run once with the frozen model and dev-tuned threshold."""
     t0 = time.time()
@@ -332,7 +385,9 @@ def main() -> None:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("command", choices=["level1", "train", "evaluate-dev", "predict-test"])
+    ap.add_argument(
+        "command", choices=["level1", "train", "evaluate-dev", "review-dev", "predict-test"]
+    )
     ap.add_argument("--no-ablation", action="store_true")
     a = ap.parse_args()
     if a.command == "level1":
@@ -341,6 +396,8 @@ def main() -> None:
         cmd_train()
     elif a.command == "evaluate-dev":
         cmd_evaluate_dev(ablation=not a.no_ablation)
+    elif a.command == "review-dev":
+        cmd_review_dev()
     else:
         cmd_predict_test()
 

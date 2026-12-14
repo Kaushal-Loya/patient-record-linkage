@@ -26,8 +26,11 @@
 
 ## Engineering
 
-- **No review queue yet.** Uncertain pairs (score 0.4 to 0.85) are labelled `review` in
-  `/match` responses but are not stored, listed or resolvable (Level 3).
+- **The review queue has no UI.** Reviewers work through the API (or the OpenAPI page at
+  `/docs`). Undo only reverses an item's latest merge. Items it marked `superseded` stay
+  superseded.
+- **A full relink re-applies accepted merges but not splits.** No action splits an entity, so
+  a false merge that the model made can only be fixed by retraining or a manual SQL change.
 - **No incremental linking.** `prl.db link` relinks every stored record and replaces all links
   in one transaction. The kickoff late-batch flow (link new records against stored keys without
   a rerun) is not built. Neither is the fifth source.
@@ -35,8 +38,8 @@
   records are held in memory.
 - The candidate query sets `pg_trgm.similarity_threshold` per call, and every request opens a
   new connection (no pool). That is fine for a demo, not for production load.
-- There is no link history table: a relink overwrites previous links, so their `linked_at` and
-  `method` values are lost.
+- `link_history` records reviewer changes only. A full relink overwrites the links the model
+  made without keeping the previous ones.
 - Not done: CI workflow, deployed URL, partitioning, and pgvector retrieval.
 - The `/match` latency numbers come from one local run of 200 requests. There is no committed
   benchmark script.

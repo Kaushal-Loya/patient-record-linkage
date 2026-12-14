@@ -11,7 +11,8 @@ The schema lives in [sql/migrations/](../sql/migrations/), applied in order by
 | Fuzzy full-name lookup when DOB is missing or wrong | `pg_trgm` GIN index |
 | All records of one entity | B-tree on `record_entity_link(entity_id)` |
 | One entity per record, traceable decisions | primary key on `record_entity_link.record_id`, plus score, method and time columns |
-| Replace links atomically | transactions (`write_links` runs in one) |
+| Replace links atomically; merge and unmerge on review | transactions (`write_links` and `review.resolve` each run in one) |
+| Open review items, best first | partial index on `review_item` where status is open |
 
 A document store would lose the key that enforces one entity per record, and the
 transactional relink. A vector store would help only for the embedding stretch goal, which we
@@ -56,8 +57,34 @@ cluster.
 | method | model version and threshold, e.g. `lgbm-v1@0.85` |
 | linked_at | timestamptz |
 
+### `review_item` ([003_review_queue.sql](../sql/migrations/003_review_queue.sql))
+
+| Column | Notes |
+|---|---|
+| review_id | bigserial PK |
+| record_a, record_b | FK to `source_record`; CHECK `record_a < record_b`; UNIQUE pair |
+| score | model probability for the pair |
+| kind | `uncertain` (score 0.40 to 0.85) or `conflict_cut` (above 0.85, but the grouping check split it) |
+| reasons | jsonb list of plain-language reasons |
+| model_version | model version and threshold that queued it |
+| status | `open`, `accepted`, `rejected` or `superseded`; CHECK that `resolved_at` is set exactly when status is not open |
+| resolved_by, resolved_at, note, created_at | audit fields |
+
+There is one item per pair of entities: the best-scoring record pair between them. A full
+relink deletes open items and inserts the new ones. Decided items stay, and the UNIQUE record
+pair stops a rejected pair from being queued again. Accepted merges are re-applied after each
+relink, so reviewer decisions survive a rerun.
+
+### `link_history`
+
+`record_id`, `old_entity_id`, `new_entity_id`, `review_id` (FK), `action` (`merge` or `undo`),
+`changed_by`, `changed_at`. It gets one row per record that a reviewer's decision moved. Undo
+reads the rows of the item's latest merge. Those rows share `changed_at`, because they were
+written in one transaction. Undo moves the records back, writes `undo` rows, and reopens the
+item.
+
 We do not store candidate pairs or features. They are recomputed per run, which keeps the
-schema to the three tables the system needs.
+schema to the five tables the system needs.
 
 ## Indexes ([002_blocking_indexes.sql](../sql/migrations/002_blocking_indexes.sql))
 
@@ -69,16 +96,22 @@ the numbers in [query_plans/summary.json](query_plans/summary.json).
 
 | Index | Query | Before | After |
 |---|---|---|---|
-| `idx_sr_name_year (last_meta, birth_year)` | `last_meta = $1 AND birth_year = $2`, also used with first and last swapped | Parallel Seq Scan, 31.2 ms / 24.7 ms | Index Scan, 0.07 / 0.05 ms |
-| `idx_sr_phone (phone_n) WHERE phone_n IS NOT NULL` | `phone_n = $1` | Parallel Seq Scan, 23.7 ms | Index Scan, 0.06 ms |
-| `idx_sr_member_year (member_suffix, birth_year) WHERE member_suffix IS NOT NULL` | `member_suffix = $1 AND birth_year = $2` | Parallel Seq Scan, 24.6 ms | Index Scan, 0.06 ms |
-| `idx_sr_dob_pin (dob, pincode)` | `dob IN ($1, $1 swapped) AND pincode = $2` | Parallel Seq Scan, 26.2 ms | Index Scan, 0.05 ms |
-| `idx_sr_name_trgm` GIN `gin_trgm_ops` on `first_n \|\| ' ' \|\| last_n` | `... % $1 ORDER BY similarity DESC LIMIT 50` (threshold 0.5) | Seq Scan, 128.4 ms | Bitmap Index Scan, 4.8 ms |
-| `idx_link_entity (entity_id)` | records of an entity | Seq Scan, 15.5 ms | Index Scan, 0.07 ms |
+| `idx_sr_name_year (last_meta, birth_year)` | `last_meta = $1 AND birth_year = $2`, also used with first and last swapped | Parallel Seq Scan, 55.4 ms / 26.5 ms | Index Scan, 0.05 / 0.04 ms |
+| `idx_sr_phone (phone_n) WHERE phone_n IS NOT NULL` | `phone_n = $1` | Parallel Seq Scan, 31.7 ms | Index Scan, 0.10 ms |
+| `idx_sr_member_year (member_suffix, birth_year) WHERE member_suffix IS NOT NULL` | `member_suffix = $1 AND birth_year = $2` | Parallel Seq Scan, 34.7 ms | Index Scan, 0.11 ms |
+| `idx_sr_dob_pin (dob, pincode)` | `dob IN ($1, $1 swapped) AND pincode = $2` | Parallel Seq Scan, 32.2 ms | Index Scan, 0.05 ms |
+| `idx_sr_name_trgm` GIN `gin_trgm_ops` on `first_n \|\| ' ' \|\| last_n` | `... % $1 ORDER BY similarity DESC LIMIT 50` (threshold 0.5) | Parallel Seq Scan, 150.9 ms | Bitmap Index Scan, 4.7 ms |
+| `idx_link_entity (entity_id)` | records of an entity | Parallel Seq Scan, 12.9 ms | Index Scan, 0.05 ms |
+| `idx_review_open (score DESC, review_id) WHERE status = 'open'` | `GET /review`: open items, best first, LIMIT 50 | Seq Scan + top-N sort, 0.56 ms | Index Scan, 0.04 ms (no sort) |
+| `idx_history_review (review_id)` | undo: merge rows of one review item | not measured (the table is empty until reviewers act) | |
+
+The review-queue index saves little at 729 items. It is there because the open queue is the
+page a reviewer loads repeatedly, and the partial index stays small as items are resolved.
 
 Partial indexes skip the 15% of rows with no phone and the 40% with no member number, because
 a lookup never asks for NULL. Every index is used by a query above, and none were added and
-then dropped.
+then dropped. `idx_history_review` has no plan yet, because the history table is empty until
+reviewers act.
 
 The plans come from a single sample record, so they show the plan shape, not a latency
 distribution. End-to-end `/match` latency is in the README.

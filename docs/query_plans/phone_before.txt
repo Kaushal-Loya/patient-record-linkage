@@ -1,12 +1,12 @@
-Gather (actual time=0.142..23.707 rows=1 loops=1)
+Gather (actual time=0.199..31.637 rows=1 loops=1)
   Workers Planned: 2
   Workers Launched: 2
-  Buffers: shared hit=11472
-  ->  Parallel Seq Scan on source_record (actual time=11.408..18.182 rows=0 loops=3)
+  Buffers: shared hit=10925 read=547 written=13
+  ->  Parallel Seq Scan on source_record (actual time=15.289..23.945 rows=0 loops=3)
         Filter: (phone_n = '9394280703'::bpchar)
         Rows Removed by Filter: 66667
-        Buffers: shared hit=11472
+        Buffers: shared hit=10925 read=547 written=13
 Planning:
   Buffers: shared hit=6
-Planning Time: 0.068 ms
-Execution Time: 23.722 ms
+Planning Time: 0.076 ms
+Execution Time: 31.655 ms
