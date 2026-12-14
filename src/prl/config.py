@@ -19,9 +19,7 @@ class Settings:
     n_records: int = int(os.getenv("N_RECORDS", "200000"))
     data_dir: Path = Path(os.getenv("DATA_DIR", str(ROOT / "data")))
     model_dir: Path = Path(os.getenv("MODEL_DIR", str(ROOT / "models")))
-    database_url: str = os.getenv(
-        "DATABASE_URL", "postgresql://prl:prl@localhost:5432/prl"
-    )
+    database_url: str = os.getenv("DATABASE_URL", "postgresql://prl:prl@localhost:5432/prl")
     git_sha: str = os.getenv("GIT_SHA", "unknown")
 
 

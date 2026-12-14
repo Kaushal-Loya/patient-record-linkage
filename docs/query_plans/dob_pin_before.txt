@@ -1,0 +1,12 @@
+Gather (actual time=0.152..26.212 rows=1 loops=1)
+  Workers Planned: 2
+  Workers Launched: 2
+  Buffers: shared hit=11478
+  ->  Parallel Seq Scan on source_record (actual time=12.766..20.028 rows=0 loops=3)
+        Filter: ((dob = ANY ('{1991-08-02,1991-02-08}'::date[])) AND (pincode = '403675'::bpchar))
+        Rows Removed by Filter: 66667
+        Buffers: shared hit=11478
+Planning:
+  Buffers: shared hit=30
+Planning Time: 0.139 ms
+Execution Time: 26.226 ms

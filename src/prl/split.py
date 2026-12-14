@@ -46,7 +46,8 @@ def split(data_dir: Path, seed: int) -> dict:
     truth = pl.read_parquet(data_dir / "truth.parquet")
     hh = truth.select("household_id").unique()
     hh = hh.with_columns(
-        pl.col("household_id").map_elements(lambda h: assign(seed, h), return_dtype=pl.String)
+        pl.col("household_id")
+        .map_elements(lambda h: assign(seed, h), return_dtype=pl.String)
         .alias("split")
     )
     out = truth.select("record_id", "household_id").join(hh, on="household_id")
@@ -58,8 +59,14 @@ def split(data_dir: Path, seed: int) -> dict:
     test_ids.to_frame().write_csv(sdir / "test_record_ids.csv")
     digest = hashlib.sha256("\n".join(test_ids.to_list()).encode()).hexdigest()
     counts = {k: v for k, v in out.group_by("split").len().iter_rows()}
-    manifest = {"seed": seed, "unit": "household", "test_pct": TEST_PCT, "dev_pct": DEV_PCT,
-                "records": counts, "test_ids_sha256": digest}
+    manifest = {
+        "seed": seed,
+        "unit": "household",
+        "test_pct": TEST_PCT,
+        "dev_pct": DEV_PCT,
+        "records": counts,
+        "test_ids_sha256": digest,
+    }
     (sdir / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     return manifest
 

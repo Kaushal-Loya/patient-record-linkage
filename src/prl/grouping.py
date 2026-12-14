@@ -30,8 +30,9 @@ def connected_components(record_ids: list[str], edges: list[tuple[str, str, floa
     return g
 
 
-def split_conflicts(g: nx.Graph, scorer: PairScorer, known: dict[tuple[str, str], float]
-                    ) -> tuple[nx.Graph, dict]:
+def split_conflicts(
+    g: nx.Graph, scorer: PairScorer, known: dict[tuple[str, str], float]
+) -> tuple[nx.Graph, dict]:
     stats = {"components_checked": 0, "cuts": 0}
     for _round in range(MAX_SPLIT_ROUNDS):
         comps = [c for c in nx.connected_components(g) if len(c) >= 3]
@@ -45,14 +46,18 @@ def split_conflicts(g: nx.Graph, scorer: PairScorer, known: dict[tuple[str, str]
         changed = False
         for c in comps:
             stats["components_checked"] += 1
-            conflicts = [(known[(a, b)], a, b) for a, b in combinations(sorted(c), 2)
-                         if known[(a, b)] < CANNOT_LINK]
+            conflicts = [
+                (known[(a, b)], a, b)
+                for a, b in combinations(sorted(c), 2)
+                if known[(a, b)] < CANNOT_LINK
+            ]
             if not conflicts:
                 continue
             _, a, b = min(conflicts)
             sub = g.subgraph(c)
             _value, (side_a, _side_b) = nx.minimum_cut(
-                _capacity_graph(sub), a, b, capacity="capacity")
+                _capacity_graph(sub), a, b, capacity="capacity"
+            )
             cut = [(u, v) for u, v in sub.edges() if (u in side_a) != (v in side_a)]
             g.remove_edges_from(cut)
             stats["cuts"] += 1
@@ -73,14 +78,16 @@ def _capacity_graph(sub: nx.Graph) -> nx.DiGraph:
 def clusters_from_graph(g: nx.Graph) -> pl.DataFrame:
     rows = []
     for comp in nx.connected_components(g):
-        cid = min(comp)
+        cid = "ENT-" + min(comp)
         rows.extend((rid, cid) for rid in comp)
-    return pl.DataFrame(rows, schema={"record_id": pl.String, "cluster_id": pl.String},
-                        orient="row")
+    return pl.DataFrame(
+        rows, schema={"record_id": pl.String, "cluster_id": pl.String}, orient="row"
+    )
 
 
-def group(record_ids: list[str], scored: pl.DataFrame, threshold: float,
-          scorer: PairScorer | None = None) -> tuple[pl.DataFrame, dict]:
+def group(
+    record_ids: list[str], scored: pl.DataFrame, threshold: float, scorer: PairScorer | None = None
+) -> tuple[pl.DataFrame, dict]:
     """scored: l, r, prob. Returns (record_id, cluster_id) and grouping stats."""
     edges = scored.filter(pl.col("prob") >= threshold).select("l", "r", "prob").rows()
     g = connected_components(record_ids, edges)

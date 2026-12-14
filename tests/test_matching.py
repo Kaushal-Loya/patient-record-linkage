@@ -16,8 +16,9 @@ def test_blocking_finds_swapped_names_and_typo_pairs(make_rec):
     rows = [
         make_rec("a", "Rahul", "Sharma"),
         make_rec("b", "Sharma", "Rahul", phone=None),  # swapped names
-        make_rec("c", "Rahul", "Shrama", dob="1990-05-17",
-                 phone=None, pincode=None),  # surname typo
+        make_rec(
+            "c", "Rahul", "Shrama", dob="1990-05-17", phone=None, pincode=None
+        ),  # surname typo
         make_rec("d", "Priya", "Nair", dob="1960-01-01", phone="9000000000", pincode="110001"),
     ]
     pairs, _ = candidate_pairs(frame(rows))
@@ -58,8 +59,11 @@ def test_pairwise_scores_counts_pairs():
 
 
 def test_exact_baseline_needs_identical_name_and_dob(make_rec):
-    rows = [make_rec("a", "Rahul", "Sharma"), make_rec("b", "Rahul", "Sharma"),
-            make_rec("c", "Rahul", "Sharma", dob=None)]
+    rows = [
+        make_rec("a", "Rahul", "Sharma"),
+        make_rec("b", "Rahul", "Sharma"),
+        make_rec("c", "Rahul", "Sharma", dob=None),
+    ]
     cl = dict(exact_match_clusters(frame(rows)).iter_rows())
     assert cl["a"] == cl["b"] != cl["c"]
 

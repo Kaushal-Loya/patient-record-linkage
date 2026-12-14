@@ -19,8 +19,20 @@ from pathlib import Path
 
 import polars as pl
 
-COMMON_FIELDS = ("record_id", "source", "first_name", "last_name", "dob", "gender", "phone",
-                 "address", "city", "pincode", "member_id", "record_date")
+COMMON_FIELDS = (
+    "record_id",
+    "source",
+    "first_name",
+    "last_name",
+    "dob",
+    "gender",
+    "phone",
+    "address",
+    "city",
+    "pincode",
+    "member_id",
+    "record_date",
+)
 
 _PIN = re.compile(r"\b(\d{6})\b")
 
@@ -77,45 +89,82 @@ def clinic(r: dict) -> dict:
     if addr:
         parts = [p.strip() for p in addr.split(",")]
         city = parts[-2] if len(parts) >= 4 else None
-    return {"record_id": r["clinic_patient_id"], "source": "clinic", "first_name": first,
-            "last_name": last, "dob": parse_date(r.get("dob"), "dmy"),
-            "gender": _blank(r.get("sex")), "phone": _blank(r.get("mobile")), "address": addr,
-            "city": city, "pincode": pin.group(1) if pin else None,
-            "member_id": _blank(r.get("insurance_ref")),
-            "record_date": _blank(r.get("visit_date"))}
+    return {
+        "record_id": r["clinic_patient_id"],
+        "source": "clinic",
+        "first_name": first,
+        "last_name": last,
+        "dob": parse_date(r.get("dob"), "dmy"),
+        "gender": _blank(r.get("sex")),
+        "phone": _blank(r.get("mobile")),
+        "address": addr,
+        "city": city,
+        "pincode": pin.group(1) if pin else None,
+        "member_id": _blank(r.get("insurance_ref")),
+        "record_date": _blank(r.get("visit_date")),
+    }
 
 
 def lab(r: dict) -> dict:
     g = {"male": "M", "female": "F"}.get((r.get("gender") or "").strip().lower())
-    return {"record_id": r["lab_ref"], "source": "lab", "first_name": _blank(r.get("first_name")),
-            "last_name": _blank(r.get("last_name")), "dob": parse_date(r.get("birth_date"), "iso"),
-            "gender": g, "phone": _blank(r.get("phone")), "address": _blank(r.get("street")),
-            "city": _blank(r.get("city")), "pincode": _blank(r.get("pin")), "member_id": None,
-            "record_date": _blank(r.get("sample_date"))}
+    return {
+        "record_id": r["lab_ref"],
+        "source": "lab",
+        "first_name": _blank(r.get("first_name")),
+        "last_name": _blank(r.get("last_name")),
+        "dob": parse_date(r.get("birth_date"), "iso"),
+        "gender": g,
+        "phone": _blank(r.get("phone")),
+        "address": _blank(r.get("street")),
+        "city": _blank(r.get("city")),
+        "pincode": _blank(r.get("pin")),
+        "member_id": None,
+        "record_date": _blank(r.get("sample_date")),
+    }
 
 
 def pharmacy(r: dict) -> dict:
     first, last = _split_full_name(r.get("customer_name"))
     addr = _blank(r.get("address"))
     pin = _PIN.search(addr or "")
-    return {"record_id": r["rx_customer_id"], "source": "pharmacy", "first_name": first,
-            "last_name": last, "dob": parse_date(r.get("dob"), "mdy2"),
-            "gender": _blank(r.get("gender")), "phone": _blank(r.get("contact")),
-            "address": addr, "city": None, "pincode": pin.group(1) if pin else None,
-            "member_id": _blank(r.get("member_ref")), "record_date": _blank(r.get("fill_date"))}
+    return {
+        "record_id": r["rx_customer_id"],
+        "source": "pharmacy",
+        "first_name": first,
+        "last_name": last,
+        "dob": parse_date(r.get("dob"), "mdy2"),
+        "gender": _blank(r.get("gender")),
+        "phone": _blank(r.get("contact")),
+        "address": addr,
+        "city": None,
+        "pincode": pin.group(1) if pin else None,
+        "member_id": _blank(r.get("member_ref")),
+        "record_date": _blank(r.get("fill_date")),
+    }
 
 
 def insurer(r: dict) -> dict:
-    return {"record_id": r["claim_member_key"], "source": "insurer",
-            "first_name": _blank(r.get("given_name")), "last_name": _blank(r.get("family_name")),
-            "dob": parse_date(r.get("date_of_birth"), "iso"), "gender": _blank(r.get("gender")),
-            "phone": _blank(r.get("phone")), "address": _blank(r.get("address_line")),
-            "city": _blank(r.get("city")), "pincode": _blank(r.get("postcode")),
-            "member_id": _blank(r.get("member_id")), "record_date": _blank(r.get("claim_date"))}
+    return {
+        "record_id": r["claim_member_key"],
+        "source": "insurer",
+        "first_name": _blank(r.get("given_name")),
+        "last_name": _blank(r.get("family_name")),
+        "dob": parse_date(r.get("date_of_birth"), "iso"),
+        "gender": _blank(r.get("gender")),
+        "phone": _blank(r.get("phone")),
+        "address": _blank(r.get("address_line")),
+        "city": _blank(r.get("city")),
+        "pincode": _blank(r.get("postcode")),
+        "member_id": _blank(r.get("member_id")),
+        "record_date": _blank(r.get("claim_date")),
+    }
 
 
 ADAPTERS: dict[str, Callable[[dict], dict]] = {
-    "clinic": clinic, "lab": lab, "pharmacy": pharmacy, "insurer": insurer,
+    "clinic": clinic,
+    "lab": lab,
+    "pharmacy": pharmacy,
+    "insurer": insurer,
 }
 
 

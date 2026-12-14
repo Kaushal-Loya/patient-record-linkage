@@ -38,15 +38,32 @@ def test_parse_date_formats_and_two_digit_pivot():
 
 
 def test_source_adapters_map_to_common_schema():
-    c = clinic({"clinic_patient_id": "CLI-1", "patient_name": "Mrs. Amaira Chaudry",
-                "dob": "25/09/1946", "sex": "F", "mobile": "+91 66469 36664",
-                "address": "H.No. 145, Raj Marg, Kamarhati, Tripura - 819177",
-                "insurance_ref": "XXXXXXXX6100", "visit_date": "2023-01-31"})
+    c = clinic(
+        {
+            "clinic_patient_id": "CLI-1",
+            "patient_name": "Mrs. Amaira Chaudry",
+            "dob": "25/09/1946",
+            "sex": "F",
+            "mobile": "+91 66469 36664",
+            "address": "H.No. 145, Raj Marg, Kamarhati, Tripura - 819177",
+            "insurance_ref": "XXXXXXXX6100",
+            "visit_date": "2023-01-31",
+        }
+    )
     assert c["last_name"] == "Chaudry" and c["dob"] == "1946-09-25"
     assert c["pincode"] == "819177" and c["city"] == "Kamarhati"
-    p = pharmacy({"rx_customer_id": "PHA-1", "customer_name": "CHAUDRY, AMAIRA",
-                  "dob": "09-25-46", "contact": "06646936664", "address": "x 819177",
-                  "member_ref": "******056100", "gender": "F", "fill_date": "2015-09-07"})
+    p = pharmacy(
+        {
+            "rx_customer_id": "PHA-1",
+            "customer_name": "CHAUDRY, AMAIRA",
+            "dob": "09-25-46",
+            "contact": "06646936664",
+            "address": "x 819177",
+            "member_ref": "******056100",
+            "gender": "F",
+            "fill_date": "2015-09-07",
+        }
+    )
     assert (p["first_name"], p["last_name"]) == ("AMAIRA", "CHAUDRY")
 
 

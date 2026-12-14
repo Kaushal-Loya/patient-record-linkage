@@ -1,0 +1,11 @@
+Index Scan using idx_link_entity on record_entity_link (actual time=0.056..0.057 rows=1 loops=1)
+  Index Cond: (entity_id = $0)
+  Buffers: shared hit=5 read=3
+  InitPlan 1 (returns $0)
+    ->  Index Scan using record_entity_link_pkey on record_entity_link record_entity_link_1 (actual time=0.014..0.014 rows=1 loops=1)
+          Index Cond: (record_id = 'CLI-0000011'::text)
+          Buffers: shared hit=4
+Planning:
+  Buffers: shared hit=16 read=1
+Planning Time: 0.137 ms
+Execution Time: 0.071 ms

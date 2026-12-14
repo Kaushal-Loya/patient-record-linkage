@@ -23,8 +23,16 @@ from prl.normalize import metaphone
 
 MAX_BLOCK = 400
 
-KEYS = ("name_year", "swap_year", "first_bday", "phone", "member_year", "name_pin", "dob_pin",
-        "full_name")
+KEYS = (
+    "name_year",
+    "swap_year",
+    "first_bday",
+    "phone",
+    "member_year",
+    "name_pin",
+    "dob_pin",
+    "full_name",
+)
 
 
 def key_columns(df: pl.DataFrame) -> pl.DataFrame:
@@ -33,7 +41,8 @@ def key_columns(df: pl.DataFrame) -> pl.DataFrame:
     lo = pl.min_horizontal("birth_month", "birth_day")
     hi = pl.max_horizontal("birth_month", "birth_day")
     sorted_names = pl.concat_str(
-        pl.min_horizontal("first_meta", "last_meta"), pl.max_horizontal("first_meta", "last_meta"),
+        pl.min_horizontal("first_meta", "last_meta"),
+        pl.max_horizontal("first_meta", "last_meta"),
         separator="|",
     )
     return df.with_columns(
@@ -42,11 +51,13 @@ def key_columns(df: pl.DataFrame) -> pl.DataFrame:
         pl.concat_str(canon_meta, lo, hi, separator="|").alias("first_bday"),
         pl.col("phone_n").alias("phone"),
         pl.concat_str("member_suffix", "birth_year", separator="|").alias("member_year"),
-        pl.concat_str("last_meta", pl.col("first_n").str.slice(0, 1), "pincode", separator="|")
-        .alias("name_pin"),
+        pl.concat_str(
+            "last_meta", pl.col("first_n").str.slice(0, 1), "pincode", separator="|"
+        ).alias("name_pin"),
         pl.concat_str(lo, hi, "birth_year", "pincode", separator="|").alias("dob_pin"),
         pl.concat_str(
-            pl.min_horizontal(canon_meta, "last_meta"), pl.max_horizontal(canon_meta, "last_meta"),
+            pl.min_horizontal(canon_meta, "last_meta"),
+            pl.max_horizontal(canon_meta, "last_meta"),
             separator="|",
         ).alias("full_name"),
     )

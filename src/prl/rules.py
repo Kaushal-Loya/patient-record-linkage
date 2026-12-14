@@ -40,10 +40,14 @@ def rules_score(feats: pl.DataFrame) -> np.ndarray:
             jw = feats[col].to_numpy().astype(np.float64)
             v = np.where(np.isnan(v), v, np.maximum(v, (jw >= thr).astype(np.float64)))
         score += np.where(v == 1, w_agree, np.where(v == 0, w_dis, 0.0))
-    dob_any = np.nanmax(
-        np.vstack([feats[c].to_numpy() for c in ("dob_exact", "dob_swap", "dob_year_off1")]),
-        axis=0,
-    ) if feats.height else np.zeros(0)
+    dob_any = (
+        np.nanmax(
+            np.vstack([feats[c].to_numpy() for c in ("dob_exact", "dob_swap", "dob_year_off1")]),
+            axis=0,
+        )
+        if feats.height
+        else np.zeros(0)
+    )
     score += np.where(dob_any == 0, DOB_DISAGREE, 0.0)
     return score
 
@@ -51,6 +55,4 @@ def rules_score(feats: pl.DataFrame) -> np.ndarray:
 def exact_match_clusters(records: pl.DataFrame) -> pl.DataFrame:
     """Baseline (a): one cluster per identical (first_n, last_n, dob); missing -> singleton."""
     key = pl.concat_str("first_n", "last_n", pl.col("dob").cast(pl.String), separator="|")
-    return records.select(
-        "record_id", pl.coalesce(key, pl.col("record_id")).alias("cluster_id")
-    )
+    return records.select("record_id", pl.coalesce(key, pl.col("record_id")).alias("cluster_id"))

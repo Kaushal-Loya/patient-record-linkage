@@ -1,0 +1,7 @@
+Index Scan using idx_sr_dob_pin on source_record (actual time=0.042..0.043 rows=1 loops=1)
+  Index Cond: ((dob = ANY ('{1991-08-02,1991-02-08}'::date[])) AND (pincode = '403675'::bpchar))
+  Buffers: shared hit=6 read=4
+Planning:
+  Buffers: shared hit=74
+Planning Time: 0.203 ms
+Execution Time: 0.053 ms

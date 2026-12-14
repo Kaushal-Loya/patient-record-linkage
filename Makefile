@@ -1,0 +1,65 @@
+# One-command entry points. `make up` = everything from a fresh clone.
+include .env
+export
+
+GIT_SHA := $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
+export GIT_SHA
+RUN := uv run
+
+.PHONY: up env install db data prepare level1 train evaluate predict-test load link explain api test lint down clean
+
+up: env install db data prepare level1 train load link api   ## full run on a fresh clone
+
+env:
+	@test -f .env || cp .env.example .env
+
+install:
+	uv sync --frozen
+
+db:                     ## start Postgres and apply migrations
+	docker compose up -d --wait db
+	$(RUN) python -m prl.db migrate
+
+data:                   ## generate synthetic data and (re)create the split
+	$(RUN) python -m prl.generate
+	$(RUN) python -m prl.split
+
+prepare:                ## adapt + normalise all sources
+	$(RUN) python -m prl.prepare
+
+level1:                 ## Level 1 report on dev (reports/level1_dev.json)
+	$(RUN) python -m prl.pipeline level1
+
+train:                  ## Level 2: train on train, calibrate + tune on dev
+	$(RUN) python -m prl.pipeline train
+
+evaluate:               ## dev metrics, error slices and ablation (reports/level2_dev.json)
+	$(RUN) python -m prl.pipeline evaluate-dev
+
+predict-test:           ## sealed test predictions (run once, at the end)
+	$(RUN) python -m prl.pipeline predict-test
+
+load:                   ## load all records into source_record
+	$(RUN) python -m prl.db load
+
+link:                   ## link every stored record, write entity + links
+	$(RUN) python -m prl.db link
+
+explain:                ## EXPLAIN ANALYZE before/after indexes -> docs/query_plans/
+	$(RUN) python -m prl.db explain
+
+api:                    ## build and start the API container on :8000
+	docker compose up -d --build api
+
+test:
+	$(RUN) pytest -q
+
+lint:
+	$(RUN) ruff check src tests
+
+down:
+	docker compose down
+
+clean:
+	docker compose down -v
+	rm -rf data/raw data/interim data/truth.parquet data/splits/split.parquet models/*.joblib

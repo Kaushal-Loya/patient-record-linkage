@@ -1,0 +1,55 @@
+{
+  "sample_record_id": "CLI-0000011",
+  "rows": 200001,
+  "queries": [
+    {
+      "query": "name_year",
+      "before_ms": 31.218,
+      "after_ms": 0.074,
+      "before_plan": "Gather (actual time=0.496..31.201 rows=3 loops=1)",
+      "after_plan": "Index Scan using idx_sr_name_year on source_record (actual time=0.057..0.060 rows=3 loops=1)"
+    },
+    {
+      "query": "swap_year",
+      "before_ms": 24.698,
+      "after_ms": 0.054,
+      "before_plan": "Gather (actual time=4.412..24.683 rows=1 loops=1)",
+      "after_plan": "Index Scan using idx_sr_name_year on source_record (actual time=0.043..0.044 rows=1 loops=1)"
+    },
+    {
+      "query": "phone",
+      "before_ms": 23.722,
+      "after_ms": 0.06,
+      "before_plan": "Gather (actual time=0.142..23.707 rows=1 loops=1)",
+      "after_plan": "Index Scan using idx_sr_phone on source_record (actual time=0.042..0.042 rows=1 loops=1)"
+    },
+    {
+      "query": "member_year",
+      "before_ms": 24.612,
+      "after_ms": 0.06,
+      "before_plan": "Gather (actual time=0.161..24.594 rows=2 loops=1)",
+      "after_plan": "Index Scan using idx_sr_member_year on source_record (actual time=0.042..0.044 rows=2 loops=1)"
+    },
+    {
+      "query": "dob_pin",
+      "before_ms": 26.226,
+      "after_ms": 0.053,
+      "before_plan": "Gather (actual time=0.152..26.212 rows=1 loops=1)",
+      "after_plan": "Index Scan using idx_sr_dob_pin on source_record (actual time=0.042..0.043 rows=1 loops=1)"
+    },
+    {
+      "query": "name_trgm",
+      "before_ms": 128.374,
+      "after_ms": 4.817,
+      "before_plan": "Subquery Scan on t (actual time=123.776..128.300 rows=26 loops=1)",
+      "after_plan": "Subquery Scan on t (actual time=4.692..4.700 rows=26 loops=1)"
+    },
+    {
+      "query": "entity_records",
+      "before_ms": 15.521,
+      "after_ms": 0.071,
+      "before_plan": "Seq Scan on record_entity_link (actual time=0.030..15.504 rows=1 loops=1)",
+      "after_plan": "Index Scan using idx_link_entity on record_entity_link (actual time=0.056..0.057 rows=1 loops=1)"
+    }
+  ]
+}

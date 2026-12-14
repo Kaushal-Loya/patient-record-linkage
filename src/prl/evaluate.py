@@ -26,8 +26,14 @@ def pairwise_scores(pred: pl.DataFrame, truth: pl.DataFrame) -> dict:
     p = tp / pp if pp else 1.0
     r = tp / tp_all if tp_all else 1.0
     f1 = 2 * p * r / (p + r) if p + r else 0.0
-    return {"precision": round(p, 4), "recall": round(r, 4), "f1": round(f1, 4),
-            "true_pairs": int(tp_all), "predicted_pairs": int(pp), "tp_pairs": int(tp)}
+    return {
+        "precision": round(p, 4),
+        "recall": round(r, 4),
+        "f1": round(f1, 4),
+        "true_pairs": int(tp_all),
+        "predicted_pairs": int(pp),
+        "tp_pairs": int(tp),
+    }
 
 
 def true_pairs(truth: pl.DataFrame) -> pl.DataFrame:
@@ -43,13 +49,12 @@ def true_pairs(truth: pl.DataFrame) -> pl.DataFrame:
 def label_pairs(pairs: pl.DataFrame, truth: pl.DataFrame) -> pl.DataFrame:
     """Add is_match (same entity) and is_lookalike (same household, different entity)."""
     t = truth.select("record_id", "entity_id", "household_id")
-    out = pairs.join(t.rename({"record_id": "l", "entity_id": "e_l", "household_id": "h_l"}),
-                     on="l").join(
-        t.rename({"record_id": "r", "entity_id": "e_r", "household_id": "h_r"}), on="r")
+    out = pairs.join(
+        t.rename({"record_id": "l", "entity_id": "e_l", "household_id": "h_l"}), on="l"
+    ).join(t.rename({"record_id": "r", "entity_id": "e_r", "household_id": "h_r"}), on="r")
     return out.with_columns(
         (pl.col("e_l") == pl.col("e_r")).alias("is_match"),
-        ((pl.col("h_l") == pl.col("h_r")) & (pl.col("e_l") != pl.col("e_r"))).alias(
-            "is_lookalike"),
+        ((pl.col("h_l") == pl.col("h_r")) & (pl.col("e_l") != pl.col("e_r"))).alias("is_lookalike"),
     ).drop("e_l", "e_r", "h_l", "h_r")
 
 

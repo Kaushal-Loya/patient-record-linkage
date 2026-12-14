@@ -15,12 +15,36 @@ from rapidfuzz.distance import JaroWinkler, Levenshtein
 
 NAN = math.nan
 
-ATTRS = ("first_n", "last_n", "first_canon", "first_initial", "first_meta", "last_meta", "dob",
-         "gender", "phone_n", "address_n", "house_no", "pincode", "member_suffix", "source")
+ATTRS = (
+    "first_n",
+    "last_n",
+    "first_canon",
+    "first_initial",
+    "first_meta",
+    "last_meta",
+    "dob",
+    "gender",
+    "phone_n",
+    "address_n",
+    "house_no",
+    "pincode",
+    "member_suffix",
+    "source",
+)
 
 FEATURE_GROUPS = {
-    "name": ["first_jw", "first_lev", "first_canon_eq", "first_meta_eq", "initial_compat",
-             "last_jw", "last_lev", "last_meta_eq", "cross_jw", "full_jw"],
+    "name": [
+        "first_jw",
+        "first_lev",
+        "first_canon_eq",
+        "first_meta_eq",
+        "initial_compat",
+        "last_jw",
+        "last_lev",
+        "last_meta_eq",
+        "cross_jw",
+        "full_jw",
+    ],
     "dob": ["dob_exact", "dob_swap", "dob_year_off1", "dob_md_eq", "age_gap", "dob_missing"],
     "gender": ["gender_eq"],
     "phone": ["phone_eq", "phone_last4_eq"],
@@ -61,18 +85,21 @@ def pair_features(a: dict, b: dict) -> dict:
     first_jw = _jw(fa, fb) if not (ia or ib) else NAN
     cross = NAN
     if fa and fb and la and lb:
-        cross = (JaroWinkler.normalized_similarity(fa, lb)
-                 + JaroWinkler.normalized_similarity(la, fb)) / 2
+        cross = (
+            JaroWinkler.normalized_similarity(fa, lb) + JaroWinkler.normalized_similarity(la, fb)
+        ) / 2
     full_a = " ".join(sorted(filter(None, [a["first_canon"], la])))
     full_b = " ".join(sorted(filter(None, [b["first_canon"], lb])))
     da: date | None = a["dob"]
     db: date | None = b["dob"]
     if da and db:
         dob_exact = float(da == db)
-        dob_swap = float(da.year == db.year and da.month == db.day and da.day == db.month
-                         and da != db)
-        dob_year_off1 = float(abs(da.year - db.year) == 1 and da.month == db.month
-                              and da.day == db.day)
+        dob_swap = float(
+            da.year == db.year and da.month == db.day and da.day == db.month and da != db
+        )
+        dob_year_off1 = float(
+            abs(da.year - db.year) == 1 and da.month == db.month and da.day == db.day
+        )
         dob_md_eq = float({da.month, da.day} == {db.month, db.day})
         age_gap = abs((da - db).days) / 365.25
         dob_missing = 0.0
@@ -81,8 +108,17 @@ def pair_features(a: dict, b: dict) -> dict:
         dob_missing = 1.0
     pa, pb = a["phone_n"], b["phone_n"]
     n_missing = sum(
-        v is None for v in (a["dob"], b["dob"], pa, pb, a["gender"], b["gender"],
-                            a["address_n"], b["address_n"])
+        v is None
+        for v in (
+            a["dob"],
+            b["dob"],
+            pa,
+            pb,
+            a["gender"],
+            b["gender"],
+            a["address_n"],
+            b["address_n"],
+        )
     )
     return {
         "first_jw": first_jw,
@@ -90,12 +126,17 @@ def pair_features(a: dict, b: dict) -> dict:
         "first_canon_eq": _eq(a["first_canon"], b["first_canon"]) if not (ia or ib) else NAN,
         "first_meta_eq": _eq(a["first_meta"], b["first_meta"]) if not (ia or ib) else NAN,
         "initial_compat": initial_compat,
-        "last_jw": _jw(la, lb), "last_lev": _lev(la, lb), "last_meta_eq": _eq(a["last_meta"],
-                                                                            b["last_meta"]),
+        "last_jw": _jw(la, lb),
+        "last_lev": _lev(la, lb),
+        "last_meta_eq": _eq(a["last_meta"], b["last_meta"]),
         "cross_jw": cross,
         "full_jw": _jw(full_a, full_b),
-        "dob_exact": dob_exact, "dob_swap": dob_swap, "dob_year_off1": dob_year_off1,
-        "dob_md_eq": dob_md_eq, "age_gap": age_gap, "dob_missing": dob_missing,
+        "dob_exact": dob_exact,
+        "dob_swap": dob_swap,
+        "dob_year_off1": dob_year_off1,
+        "dob_md_eq": dob_md_eq,
+        "age_gap": age_gap,
+        "dob_missing": dob_missing,
         "gender_eq": _eq(a["gender"], b["gender"]),
         "phone_eq": _eq(pa, pb),
         "phone_last4_eq": _eq(pa[-4:] if pa else None, pb[-4:] if pb else None),
@@ -112,8 +153,10 @@ def compute_features(pairs: pl.DataFrame, records: pl.DataFrame) -> pl.DataFrame
     """pairs: (l, r, ...) record_id columns. Returns pairs with one column per feature."""
     lookup = {r["record_id"]: r for r in records.select("record_id", *ATTRS).iter_rows(named=True)}
     ls, rs = pairs["l"].to_list(), pairs["r"].to_list()
-    rows = [pair_features(lookup[a], lookup[b]) for a, b in zip(ls, rs, strict=True)]
-    mat = np.array([[row[f] for f in FEATURES] for row in rows], dtype=np.float32) if rows \
-        else np.zeros((0, len(FEATURES)), dtype=np.float32)
+    # Fill a preallocated float32 matrix row by row: keeps memory flat for millions of pairs.
+    mat = np.empty((len(ls), len(FEATURES)), dtype=np.float32)
+    for i, (a, b) in enumerate(zip(ls, rs, strict=True)):
+        row = pair_features(lookup[a], lookup[b])
+        mat[i] = [row[f] for f in FEATURES]
     feats = pl.DataFrame(mat, schema=FEATURES, orient="row")
     return pl.concat([pairs, feats], how="horizontal")

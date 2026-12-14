@@ -1,0 +1,235 @@
+{
+  "split": "dev",
+  "model_version": "lgbm-v1",
+  "threshold": 0.85,
+  "model_grouped": {
+    "precision": 0.9981,
+    "recall": 0.9874,
+    "f1": 0.9927,
+    "true_pairs": 12152,
+    "predicted_pairs": 12022,
+    "tp_pairs": 11999
+  },
+  "model_components_only": {
+    "precision": 0.9944,
+    "recall": 0.9915,
+    "f1": 0.993,
+    "true_pairs": 12152,
+    "predicted_pairs": 12117,
+    "tp_pairs": 12049
+  },
+  "grouping_stats": {
+    "edges": 11959,
+    "components_checked": 6710,
+    "cuts": 26,
+    "skipped_blocks": {
+      "name_year": 0,
+      "swap_year": 0,
+      "first_bday": 0,
+      "phone": 0,
+      "member_year": 0,
+      "name_pin": 0,
+      "dob_pin": 0,
+      "full_name": 0
+    }
+  },
+  "baseline_exact_name_dob": {
+    "precision": 0.9978,
+    "recall": 0.3307,
+    "f1": 0.4968,
+    "true_pairs": 12152,
+    "predicted_pairs": 4028,
+    "tp_pairs": 4019
+  },
+  "slices": {
+    "lookalike_pairs_in_candidates": 5943,
+    "lookalike_false_merges": 23,
+    "lookalike_kept_apart_rate": 0.9961,
+    "lookalike_false_merges_by_relation": {
+      "twin+twin": 21,
+      "child+child": 2
+    },
+    "missed_link_rate_by_noise": {
+      "address_abbrev": {
+        "pairs": 4283,
+        "missed_rate": 0.0068
+      },
+      "missing_phone": {
+        "pairs": 3276,
+        "missed_rate": 0.0174
+      },
+      "old_address": {
+        "pairs": 2843,
+        "missed_rate": 0.0176
+      },
+      "translit": {
+        "pairs": 2713,
+        "missed_rate": 0.0059
+      },
+      "typo_last": {
+        "pairs": 2699,
+        "missed_rate": 0.0059
+      },
+      "typo_first": {
+        "pairs": 2653,
+        "missed_rate": 0.0117
+      },
+      "old_phone": {
+        "pairs": 1290,
+        "missed_rate": 0.0233
+      },
+      "initial_first": {
+        "pairs": 984,
+        "missed_rate": 0.0102
+      },
+      "swap_names": {
+        "pairs": 980,
+        "missed_rate": 0.0092
+      },
+      "missing_address": {
+        "pairs": 929,
+        "missed_rate": 0.0097
+      },
+      "nickname": {
+        "pairs": 748,
+        "missed_rate": 0.0227
+      },
+      "missing_gender": {
+        "pairs": 725,
+        "missed_rate": 0.0069
+      },
+      "maiden_name": {
+        "pairs": 659,
+        "missed_rate": 0.0258
+      },
+      "missing_dob": {
+        "pairs": 600,
+        "missed_rate": 0.0567
+      },
+      "dob_year_off": {
+        "pairs": 495,
+        "missed_rate": 0.0061
+      },
+      "swap_day_month": {
+        "pairs": 370,
+        "missed_rate": 0.0027
+      }
+    },
+    "errors_by_source_pair": [
+      {
+        "source_pair": "clinic+clinic",
+        "true_pairs": 733,
+        "missed": 6,
+        "false_merges": 1
+      },
+      {
+        "source_pair": "clinic+insurer",
+        "true_pairs": 1513,
+        "missed": 10,
+        "false_merges": 1
+      },
+      {
+        "source_pair": "clinic+lab",
+        "true_pairs": 1518,
+        "missed": 18,
+        "false_merges": 9
+      },
+      {
+        "source_pair": "clinic+pharmacy",
+        "true_pairs": 1470,
+        "missed": 13,
+        "false_merges": 3
+      },
+      {
+        "source_pair": "insurer+insurer",
+        "true_pairs": 740,
+        "missed": 0,
+        "false_merges": 0
+      },
+      {
+        "source_pair": "insurer+lab",
+        "true_pairs": 1513,
+        "missed": 15,
+        "false_merges": 0
+      },
+      {
+        "source_pair": "insurer+pharmacy",
+        "true_pairs": 1519,
+        "missed": 5,
+        "false_merges": 0
+      },
+      {
+        "source_pair": "lab+lab",
+        "true_pairs": 747,
+        "missed": 4,
+        "false_merges": 3
+      },
+      {
+        "source_pair": "lab+pharmacy",
+        "true_pairs": 1538,
+        "missed": 17,
+        "false_merges": 6
+      },
+      {
+        "source_pair": "pharmacy+pharmacy",
+        "true_pairs": 748,
+        "missed": 2,
+        "false_merges": 0
+      }
+    ]
+  },
+  "baseline_rules": {
+    "threshold": 5.5,
+    "precision": 0.9426,
+    "recall": 0.9607,
+    "f1": 0.9516,
+    "true_pairs": 12152,
+    "predicted_pairs": 12386,
+    "tp_pairs": 11675
+  },
+  "ablation_drop_group": {
+    "name": {
+      "threshold": 0.6,
+      "f1": 0.9589,
+      "precision": 0.9485,
+      "recall": 0.9694
+    },
+    "dob": {
+      "threshold": 0.8,
+      "f1": 0.9623,
+      "precision": 0.974,
+      "recall": 0.951
+    },
+    "gender": {
+      "threshold": 0.85,
+      "f1": 0.9924,
+      "precision": 0.9936,
+      "recall": 0.9911
+    },
+    "phone": {
+      "threshold": 0.85,
+      "f1": 0.988,
+      "precision": 0.9894,
+      "recall": 0.9865
+    },
+    "member": {
+      "threshold": 0.6,
+      "f1": 0.991,
+      "precision": 0.9904,
+      "recall": 0.9915
+    },
+    "address": {
+      "threshold": 0.8,
+      "f1": 0.9911,
+      "precision": 0.9931,
+      "recall": 0.9891
+    },
+    "meta": {
+      "threshold": 0.9,
+      "f1": 0.9929,
+      "precision": 0.9954,
+      "recall": 0.9904
+    }
+  },
+  "seconds": 341.4
+}

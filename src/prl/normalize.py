@@ -16,20 +16,43 @@ import polars as pl
 from prl.nicknames import canonical
 
 TITLES = {"mr", "mrs", "ms", "miss", "smt", "shri", "sri", "dr", "prof", "master", "kumari"}
-ADDRESS_ABBREV = {"rd": "road", "st": "street", "ngr": "nagar", "mg": "marg", "cir": "circle",
-                  "hno": "", "h": "", "no": "", "flat": "", "house": ""}
+ADDRESS_ABBREV = {
+    "rd": "road",
+    "st": "street",
+    "ngr": "nagar",
+    "mg": "marg",
+    "cir": "circle",
+    "hno": "",
+    "h": "",
+    "no": "",
+    "flat": "",
+    "house": "",
+}
 _NON_ALPHA = re.compile(r"[^a-z ]+")
 _NON_ALNUM = re.compile(r"[^a-z0-9 ]+")
 _DIGITS = re.compile(r"\D+")
 _NUM = re.compile(r"\d+")
 
 NORMALIZED_SCHEMA = {
-    "record_id": pl.String, "source": pl.String,
-    "first_n": pl.String, "last_n": pl.String, "first_canon": pl.String,
-    "first_initial": pl.Boolean, "first_meta": pl.String, "last_meta": pl.String,
-    "dob": pl.Date, "birth_year": pl.Int32, "birth_month": pl.Int32, "birth_day": pl.Int32,
-    "gender": pl.String, "phone_n": pl.String, "address_n": pl.String, "house_no": pl.String,
-    "city_n": pl.String, "pincode": pl.String, "member_suffix": pl.String,
+    "record_id": pl.String,
+    "source": pl.String,
+    "first_n": pl.String,
+    "last_n": pl.String,
+    "first_canon": pl.String,
+    "first_initial": pl.Boolean,
+    "first_meta": pl.String,
+    "last_meta": pl.String,
+    "dob": pl.Date,
+    "birth_year": pl.Int32,
+    "birth_month": pl.Int32,
+    "birth_day": pl.Int32,
+    "gender": pl.String,
+    "phone_n": pl.String,
+    "address_n": pl.String,
+    "house_no": pl.String,
+    "city_n": pl.String,
+    "pincode": pl.String,
+    "member_suffix": pl.String,
     "record_date": pl.Date,
 }
 
@@ -100,17 +123,24 @@ def normalize_record(r: dict) -> dict:
     pin = r.get("pincode")
     pin = pin if pin and len(pin) == 6 and pin.isdigit() else None
     return {
-        "record_id": r["record_id"], "source": r.get("source"),
-        "first_n": first_tok, "last_n": last_tok,
+        "record_id": r["record_id"],
+        "source": r.get("source"),
+        "first_n": first_tok,
+        "last_n": last_tok,
         "first_canon": canonical(first_tok) if first_tok else None,
         "first_initial": bool(first_tok and len(first_tok) == 1),
-        "first_meta": metaphone(first_tok), "last_meta": metaphone(last_tok),
-        "dob": dob, "birth_year": dob.year if dob else None,
-        "birth_month": dob.month if dob else None, "birth_day": dob.day if dob else None,
+        "first_meta": metaphone(first_tok),
+        "last_meta": metaphone(last_tok),
+        "dob": dob,
+        "birth_year": dob.year if dob else None,
+        "birth_month": dob.month if dob else None,
+        "birth_day": dob.day if dob else None,
         "gender": g if g in ("M", "F") else None,
-        "phone_n": clean_phone(r.get("phone")), "address_n": addr,
+        "phone_n": clean_phone(r.get("phone")),
+        "address_n": addr,
         "house_no": house.group(0) if house else None,
-        "city_n": clean_name(r.get("city")), "pincode": pin,
+        "city_n": clean_name(r.get("city")),
+        "pincode": pin,
         "member_suffix": member_suffix(r.get("member_id")),
         "record_date": to_date(r.get("record_date")),
     }

@@ -51,22 +51,79 @@ NOISE_RATES = {
 
 # Extra common Indian first names (with nicknames) so nicknames occur at a realistic rate.
 EXTRA_MALE = [
-    "Venkatesh", "Rajesh", "Suresh", "Ramesh", "Srinivas", "Subramanian", "Vijay",
-    "Abhishek", "Rahul", "Amit", "Sanjay", "Manoj", "Deepak", "Anil", "Sunil", "Ravi",
+    "Venkatesh",
+    "Rajesh",
+    "Suresh",
+    "Ramesh",
+    "Srinivas",
+    "Subramanian",
+    "Vijay",
+    "Abhishek",
+    "Rahul",
+    "Amit",
+    "Sanjay",
+    "Manoj",
+    "Deepak",
+    "Anil",
+    "Sunil",
+    "Ravi",
 ]
 EXTRA_FEMALE = [
-    "Lakshmi", "Priyanka", "Sunita", "Kavita", "Rekha", "Anita", "Geeta", "Seema",
-    "Pooja", "Divya", "Gayathri", "Madhavi", "Elizabeth", "Shivani", "Radhika", "Nandini",
+    "Lakshmi",
+    "Priyanka",
+    "Sunita",
+    "Kavita",
+    "Rekha",
+    "Anita",
+    "Geeta",
+    "Seema",
+    "Pooja",
+    "Divya",
+    "Gayathri",
+    "Madhavi",
+    "Elizabeth",
+    "Shivani",
+    "Radhika",
+    "Nandini",
 ]
 COMMON_SURNAMES = [
-    "Kumar", "Sharma", "Singh", "Patel", "Reddy", "Nair", "Iyer", "Rao", "Gupta", "Das",
-    "Khan", "Joshi", "Menon", "Pillai", "Yadav", "Mishra",
+    "Kumar",
+    "Sharma",
+    "Singh",
+    "Patel",
+    "Reddy",
+    "Nair",
+    "Iyer",
+    "Rao",
+    "Gupta",
+    "Das",
+    "Khan",
+    "Joshi",
+    "Menon",
+    "Pillai",
+    "Yadav",
+    "Mishra",
 ]
 TITLES = {"M": ["Mr.", "Shri"], "F": ["Mrs.", "Ms.", "Smt."]}
 # Common romanisation variants of Indian names (applied once, at a random matching spot).
-TRANSLIT = [("ee", "i"), ("i", "ee"), ("oo", "u"), ("th", "t"), ("t", "th"), ("sh", "s"),
-            ("v", "w"), ("w", "v"), ("aa", "a"), ("a", "aa"), ("ph", "f"), ("y", "i"),
-            ("ksh", "x"), ("dh", "d"), ("bh", "b"), ("j", "z")]
+TRANSLIT = [
+    ("ee", "i"),
+    ("i", "ee"),
+    ("oo", "u"),
+    ("th", "t"),
+    ("t", "th"),
+    ("sh", "s"),
+    ("v", "w"),
+    ("w", "v"),
+    ("aa", "a"),
+    ("a", "aa"),
+    ("ph", "f"),
+    ("y", "i"),
+    ("ksh", "x"),
+    ("dh", "d"),
+    ("bh", "b"),
+    ("j", "z"),
+]
 ABBREV = {"Road": "Rd", "Street": "St", "Nagar": "Ngr", "Marg": "Mg", "Circle": "Cir"}
 
 
@@ -157,25 +214,48 @@ class Generator:
         street = f"{self.rng.choice(self.surnames)} {self.rng.choice(self.street_suffix)}"
         house = self.rng.choice(["H.No. ", "", "Flat ", "#"]) + str(self.rng.randint(1, 999))
         state = self.rng.choice(self.states)
-        return Address(house, street, self.rng.choice(self.cities), state,
-                       str(self.rng.randint(110001, 855999)))
+        return Address(
+            house,
+            street,
+            self.rng.choice(self.cities),
+            state,
+            str(self.rng.randint(110001, 855999)),
+        )
 
     def _dob(self, lo_age: int, hi_age: int) -> date:
         today = date(2026, 1, 1)
         days = self.rng.randint(lo_age * 365, hi_age * 365)
         return today - timedelta(days=days)
 
-    def _person(self, hh: str, relation: str, first: str, last: str, gender: str, dob: date,
-                address: Address, policy: str, phone: str | None = None) -> Person:
+    def _person(
+        self,
+        hh: str,
+        relation: str,
+        first: str,
+        last: str,
+        gender: str,
+        dob: date,
+        address: Address,
+        policy: str,
+        phone: str | None = None,
+    ) -> Person:
         moved = self.rng.random() < 0.35
         return Person(
-            entity_id=self._next_eid(), household_id=hh, relation=relation, first=first,
-            last=last, gender=gender, dob=dob, phone=phone or self._phone(),
+            entity_id=self._next_eid(),
+            household_id=hh,
+            relation=relation,
+            first=first,
+            last=last,
+            gender=gender,
+            dob=dob,
+            phone=phone or self._phone(),
             old_phone=self._phone() if self.rng.random() < 0.3 else None,
-            member_id=self._member(policy), address=address,
+            member_id=self._member(policy),
+            address=address,
             old_address=self._address() if moved else None,
             moved_on=date(self.rng.randint(2016, 2025), self.rng.randint(1, 12), 1)
-            if moved else None,
+            if moved
+            else None,
         )
 
     def household(self, idx: int) -> list[Person]:
@@ -185,16 +265,25 @@ class Generator:
         last = self._surname()
         kind = self.rng.choices(["single", "couple", "family"], [0.40, 0.25, 0.35])[0]
         g = self.rng.choice("MF")
-        head = self._person(hh, "single" if kind == "single" else "head", self._first(g), last,
-                            g, self._dob(22, 85), addr, policy)
+        head = self._person(
+            hh,
+            "single" if kind == "single" else "head",
+            self._first(g),
+            last,
+            g,
+            self._dob(22, 85),
+            addr,
+            policy,
+        )
         people = [head]
         if kind == "single":
             return people
         sg = "F" if g == "M" else "M"
         shared_phone = head.phone if self.rng.random() < 0.5 else None  # spouses share a phone
         spouse_dob = head.dob + timedelta(days=self.rng.randint(-6 * 365, 6 * 365))
-        spouse = self._person(hh, "spouse", self._first(sg), last, sg, spouse_dob, addr, policy,
-                              phone=shared_phone)
+        spouse = self._person(
+            hh, "spouse", self._first(sg), last, sg, spouse_dob, addr, policy, phone=shared_phone
+        )
         if sg == "F":
             spouse.maiden = self._surname()
         people.append(spouse)
@@ -212,18 +301,21 @@ class Generator:
             r = self.rng.random()
             if r < 0.12 and kg == "M":
                 # Junior: son with exactly the father's name, same address.
-                people.append(self._person(hh, "junior", father.first, last, "M", kid_dob, addr,
-                                           policy))
+                people.append(
+                    self._person(hh, "junior", father.first, last, "M", kid_dob, addr, policy)
+                )
             elif r < 0.22 and not made_twins:
                 # Twins: same DOB, surname, address; different first names, often same gender.
                 made_twins = True
                 for _t in range(2):
                     tg = kg if self.rng.random() < 0.6 else self.rng.choice("MF")
-                    people.append(self._person(hh, "twin", self._first(tg), last, tg, kid_dob,
-                                               addr, policy))
+                    people.append(
+                        self._person(hh, "twin", self._first(tg), last, tg, kid_dob, addr, policy)
+                    )
             else:
-                people.append(self._person(hh, "child", self._first(kg), last, kg, kid_dob,
-                                           addr, policy))
+                people.append(
+                    self._person(hh, "child", self._first(kg), last, kg, kid_dob, addr, policy)
+                )
         return people
 
     # ----- records ------------------------------------------------------------------------
@@ -235,13 +327,13 @@ class Generator:
             op = self.rng.choice(["sub", "del", "ins", "swap"])
             letter = self.rng.choice("aeiourstnlmkh")
             if op == "sub":
-                s = s[:i] + letter + s[i + 1:]
+                s = s[:i] + letter + s[i + 1 :]
             elif op == "del" and len(s) > 3:
-                s = s[:i] + s[i + 1:]
+                s = s[:i] + s[i + 1 :]
             elif op == "ins":
                 s = s[:i] + letter + s[i:]
             elif i < len(s) - 1:
-                s = s[:i] + s[i + 1] + s[i] + s[i + 2:]
+                s = s[:i] + s[i + 1] + s[i] + s[i + 2 :]
         return s
 
     def _translit(self, s: str) -> str:
@@ -251,7 +343,7 @@ class Generator:
             return s
         a, b = self.rng.choice(options)
         i = low.index(a, 1)
-        out = low[:i] + b + low[i + len(a):]
+        out = low[:i] + b + low[i + len(a) :]
         return out.title()
 
     def records_for(self, p: Person, counter: list[int]) -> list[dict]:
@@ -335,9 +427,15 @@ class Generator:
             tags.append("missing_address")
         rid = f"{source[:3].upper()}-{n:07d}"
         row = FORMATTERS[source](self, rid, first, last, gender, dob, phone, addr, p, rec_date)
-        return {"row": row, "source": source, "record_id": rid, "entity_id": p.entity_id,
-                "household_id": p.household_id, "relation": p.relation,
-                "noise": ",".join(tags)}
+        return {
+            "row": row,
+            "source": source,
+            "record_id": rid,
+            "entity_id": p.entity_id,
+            "household_id": p.household_id,
+            "relation": p.relation,
+            "noise": ",".join(tags),
+        }
 
 
 # ----- per-source formats ------------------------------------------------------------------
@@ -350,49 +448,68 @@ def _fmt_clinic(g, rid, first, last, gender, dob, phone, addr, p, rec_date):
         mobile = g.rng.choice([f"+91 {phone[:5]} {phone[5:]}", phone, f"+91-{phone}"])
     member = f"XXXXXXXX{p.member_id[-4:]}" if g.rng.random() < 0.4 else ""
     return {
-        "clinic_patient_id": rid, "patient_name": name,
-        "dob": dob.strftime("%d/%m/%Y") if dob else "", "sex": gender or "",
+        "clinic_patient_id": rid,
+        "patient_name": name,
+        "dob": dob.strftime("%d/%m/%Y") if dob else "",
+        "sex": gender or "",
         "mobile": mobile,
         "address": f"{addr.line()}, {addr.city}, {addr.state} - {addr.pincode}" if addr else "",
-        "insurance_ref": member, "visit_date": rec_date.isoformat(),
+        "insurance_ref": member,
+        "visit_date": rec_date.isoformat(),
     }
 
 
 def _fmt_lab(g, rid, first, last, gender, dob, phone, addr, p, rec_date):
     return {
-        "lab_ref": rid, "first_name": first, "last_name": last,
+        "lab_ref": rid,
+        "first_name": first,
+        "last_name": last,
         "birth_date": dob.isoformat() if dob else "",
         "gender": {"M": "Male", "F": "Female"}.get(gender or "", ""),
         "phone": f"{phone[:5]}-{phone[5:]}" if phone else "",
-        "street": addr.line() if addr else "", "city": addr.city if addr else "",
-        "pin": addr.pincode if addr else "", "sample_date": rec_date.isoformat(),
+        "street": addr.line() if addr else "",
+        "city": addr.city if addr else "",
+        "pin": addr.pincode if addr else "",
+        "sample_date": rec_date.isoformat(),
     }
 
 
 def _fmt_pharmacy(g, rid, first, last, gender, dob, phone, addr, p, rec_date):
     return {
-        "rx_customer_id": rid, "customer_name": f"{last.upper()}, {first.upper()}",
+        "rx_customer_id": rid,
+        "customer_name": f"{last.upper()}, {first.upper()}",
         "dob": dob.strftime("%m-%d-%y") if dob else "",
         "contact": f"0{phone}" if phone else "",
         "address": f"{addr.line()} {addr.city} {addr.pincode}" if addr else "",
-        "member_ref": f"******{p.member_id[-6:]}", "gender": gender or "",
+        "member_ref": f"******{p.member_id[-6:]}",
+        "gender": gender or "",
         "fill_date": rec_date.isoformat(),
     }
 
 
 def _fmt_insurer(g, rid, first, last, gender, dob, phone, addr, p, rec_date):
     return {
-        "claim_member_key": rid, "member_id": p.member_id, "given_name": first,
-        "family_name": last, "date_of_birth": dob.isoformat() if dob else "",
-        "gender": gender or "", "phone": f"+91{phone}" if phone else "",
-        "address_line": addr.line() if addr else "", "city": addr.city if addr else "",
-        "state": addr.state if addr else "", "postcode": addr.pincode if addr else "",
+        "claim_member_key": rid,
+        "member_id": p.member_id,
+        "given_name": first,
+        "family_name": last,
+        "date_of_birth": dob.isoformat() if dob else "",
+        "gender": gender or "",
+        "phone": f"+91{phone}" if phone else "",
+        "address_line": addr.line() if addr else "",
+        "city": addr.city if addr else "",
+        "state": addr.state if addr else "",
+        "postcode": addr.pincode if addr else "",
         "claim_date": rec_date.isoformat(),
     }
 
 
-FORMATTERS = {"clinic": _fmt_clinic, "lab": _fmt_lab, "pharmacy": _fmt_pharmacy,
-              "insurer": _fmt_insurer}
+FORMATTERS = {
+    "clinic": _fmt_clinic,
+    "lab": _fmt_lab,
+    "pharmacy": _fmt_pharmacy,
+    "insurer": _fmt_insurer,
+}
 
 
 def generate(n_records: int, seed: int, out_dir: Path) -> dict:
@@ -406,14 +523,29 @@ def generate(n_records: int, seed: int, out_dir: Path) -> dict:
         for person in g.household(hh):
             for rec in g.records_for(person, counter):
                 rows[rec["source"]].append(rec["row"])
-                truth.append({k: rec[k] for k in ("record_id", "source", "entity_id",
-                                                   "household_id", "relation", "noise")})
+                truth.append(
+                    {
+                        k: rec[k]
+                        for k in (
+                            "record_id",
+                            "source",
+                            "entity_id",
+                            "household_id",
+                            "relation",
+                            "noise",
+                        )
+                    }
+                )
     # Renumber and shuffle so record IDs and row order carry no hint of which records belong
     # together (sequential IDs would leak the entity through ID proximity).
     order = list(range(len(truth)))
     g.rng.shuffle(order)
-    id_cols = {"clinic": "clinic_patient_id", "lab": "lab_ref", "pharmacy": "rx_customer_id",
-               "insurer": "claim_member_key"}
+    id_cols = {
+        "clinic": "clinic_patient_id",
+        "lab": "lab_ref",
+        "pharmacy": "rx_customer_id",
+        "insurer": "claim_member_key",
+    }
     remap = {}
     for new_n, i in enumerate(order, start=1):
         old = truth[i]["record_id"]
@@ -434,8 +566,12 @@ def generate(n_records: int, seed: int, out_dir: Path) -> dict:
             w.writerows(rs)
     t = pl.DataFrame(truth)
     t.write_parquet(out_dir / "truth.parquet")
-    return {"records": len(truth), "entities": t["entity_id"].n_unique(), "households": hh,
-            **{f"records_{s}": len(r) for s, r in rows.items()}}
+    return {
+        "records": len(truth),
+        "entities": t["entity_id"].n_unique(),
+        "households": hh,
+        **{f"records_{s}": len(r) for s, r in rows.items()},
+    }
 
 
 def main() -> None:

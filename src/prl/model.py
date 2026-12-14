@@ -61,8 +61,17 @@ class PairModel:
         path = model_dir / MODEL_FILE
         joblib.dump(self, path)
         (model_dir / "model_card.json").write_text(
-            json.dumps({"version": self.version, "threshold": self.threshold,
-                        "features": self.features, **self.meta}, indent=2) + "\n")
+            json.dumps(
+                {
+                    "version": self.version,
+                    "threshold": self.threshold,
+                    "features": self.features,
+                    **self.meta,
+                },
+                indent=2,
+            )
+            + "\n"
+        )
         return path
 
     @staticmethod
@@ -70,8 +79,12 @@ class PairModel:
         return joblib.load(model_dir / MODEL_FILE)
 
 
-def train(train_feats: pl.DataFrame, features: list[str] | None = None, seed: int = 42,
-          neg_per_pos: int = 15) -> PairModel:
+def train(
+    train_feats: pl.DataFrame,
+    features: list[str] | None = None,
+    seed: int = 42,
+    neg_per_pos: int = 15,
+) -> PairModel:
     """train_feats: features + is_match. Subsamples negatives to neg_per_pos per positive."""
     features = features or FEATURES
     pos = train_feats.filter(pl.col("is_match"))
@@ -86,9 +99,15 @@ def train(train_feats: pl.DataFrame, features: list[str] | None = None, seed: in
     y = data["is_match"].to_numpy().astype(np.int32)
     ds = lgb.Dataset(x, label=y, feature_name=features)
     booster = lgb.train({**LGB_PARAMS, "seed": seed}, ds, num_boost_round=NUM_ROUNDS)
-    return PairModel(booster=booster, features=list(features),
-                     meta={"train_pairs": int(data.height), "train_pos": int(pos.height),
-                           "train_neg": int(data.height - pos.height)})
+    return PairModel(
+        booster=booster,
+        features=list(features),
+        meta={
+            "train_pairs": int(data.height),
+            "train_pos": int(pos.height),
+            "train_neg": int(data.height - pos.height),
+        },
+    )
 
 
 def calibrate(model: PairModel, dev_feats: pl.DataFrame) -> PairModel:
@@ -102,6 +121,7 @@ def calibrate(model: PairModel, dev_feats: pl.DataFrame) -> PairModel:
 def feature_importance(model: PairModel) -> list[tuple[str, float]]:
     gain = model.booster.feature_importance(importance_type="gain")
     total = float(gain.sum()) or 1.0
-    return sorted(((f, round(float(g) / total, 4)) for f, g in zip(model.features, gain,
-                                                                   strict=True)),
-                  key=lambda t: -t[1])
+    return sorted(
+        ((f, round(float(g) / total, 4)) for f, g in zip(model.features, gain, strict=True)),
+        key=lambda t: -t[1],
+    )

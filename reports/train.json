@@ -1,0 +1,242 @@
+{
+  "threshold": 0.85,
+  "threshold_sweep_dev": [
+    {
+      "threshold": 0.3,
+      "precision": 0.985,
+      "recall": 0.9946,
+      "f1": 0.9898,
+      "true_pairs": 12152,
+      "predicted_pairs": 12270,
+      "tp_pairs": 12086
+    },
+    {
+      "threshold": 0.35,
+      "precision": 0.985,
+      "recall": 0.9946,
+      "f1": 0.9898,
+      "true_pairs": 12152,
+      "predicted_pairs": 12270,
+      "tp_pairs": 12086
+    },
+    {
+      "threshold": 0.4,
+      "precision": 0.9912,
+      "recall": 0.9934,
+      "f1": 0.9923,
+      "true_pairs": 12152,
+      "predicted_pairs": 12179,
+      "tp_pairs": 12072
+    },
+    {
+      "threshold": 0.45,
+      "precision": 0.9912,
+      "recall": 0.9934,
+      "f1": 0.9923,
+      "true_pairs": 12152,
+      "predicted_pairs": 12179,
+      "tp_pairs": 12072
+    },
+    {
+      "threshold": 0.5,
+      "precision": 0.9912,
+      "recall": 0.9934,
+      "f1": 0.9923,
+      "true_pairs": 12152,
+      "predicted_pairs": 12179,
+      "tp_pairs": 12072
+    },
+    {
+      "threshold": 0.55,
+      "precision": 0.9912,
+      "recall": 0.9934,
+      "f1": 0.9923,
+      "true_pairs": 12152,
+      "predicted_pairs": 12179,
+      "tp_pairs": 12072
+    },
+    {
+      "threshold": 0.6,
+      "precision": 0.9912,
+      "recall": 0.9934,
+      "f1": 0.9923,
+      "true_pairs": 12152,
+      "predicted_pairs": 12179,
+      "tp_pairs": 12072
+    },
+    {
+      "threshold": 0.65,
+      "precision": 0.9912,
+      "recall": 0.9934,
+      "f1": 0.9923,
+      "true_pairs": 12152,
+      "predicted_pairs": 12179,
+      "tp_pairs": 12072
+    },
+    {
+      "threshold": 0.7,
+      "precision": 0.9928,
+      "recall": 0.9923,
+      "f1": 0.9926,
+      "true_pairs": 12152,
+      "predicted_pairs": 12145,
+      "tp_pairs": 12058
+    },
+    {
+      "threshold": 0.75,
+      "precision": 0.9928,
+      "recall": 0.9923,
+      "f1": 0.9926,
+      "true_pairs": 12152,
+      "predicted_pairs": 12145,
+      "tp_pairs": 12058
+    },
+    {
+      "threshold": 0.8,
+      "precision": 0.9928,
+      "recall": 0.9923,
+      "f1": 0.9926,
+      "true_pairs": 12152,
+      "predicted_pairs": 12145,
+      "tp_pairs": 12058
+    },
+    {
+      "threshold": 0.85,
+      "precision": 0.9944,
+      "recall": 0.9915,
+      "f1": 0.993,
+      "true_pairs": 12152,
+      "predicted_pairs": 12117,
+      "tp_pairs": 12049
+    },
+    {
+      "threshold": 0.9,
+      "precision": 0.9944,
+      "recall": 0.9915,
+      "f1": 0.993,
+      "true_pairs": 12152,
+      "predicted_pairs": 12117,
+      "tp_pairs": 12049
+    },
+    {
+      "threshold": 0.95,
+      "precision": 0.9948,
+      "recall": 0.9886,
+      "f1": 0.9917,
+      "true_pairs": 12152,
+      "predicted_pairs": 12076,
+      "tp_pairs": 12013
+    }
+  ],
+  "feature_importance_gain": [
+    [
+      "dob_exact",
+      0.6928
+    ],
+    [
+      "dob_md_eq",
+      0.0824
+    ],
+    [
+      "age_gap",
+      0.0549
+    ],
+    [
+      "pincode_eq",
+      0.0426
+    ],
+    [
+      "member_eq",
+      0.0293
+    ],
+    [
+      "phone_eq",
+      0.0169
+    ],
+    [
+      "first_jw",
+      0.0168
+    ],
+    [
+      "dob_year_off1",
+      0.0143
+    ],
+    [
+      "dob_swap",
+      0.0109
+    ],
+    [
+      "gender_eq",
+      0.0103
+    ],
+    [
+      "cross_jw",
+      0.0089
+    ],
+    [
+      "full_jw",
+      0.0088
+    ],
+    [
+      "addr_jaccard",
+      0.0036
+    ],
+    [
+      "last_jw",
+      0.0029
+    ],
+    [
+      "initial_compat",
+      0.0014
+    ],
+    [
+      "first_lev",
+      0.001
+    ],
+    [
+      "phone_last4_eq",
+      0.0007
+    ],
+    [
+      "n_missing",
+      0.0007
+    ],
+    [
+      "last_lev",
+      0.0003
+    ],
+    [
+      "house_eq",
+      0.0003
+    ],
+    [
+      "first_meta_eq",
+      0.0001
+    ],
+    [
+      "first_canon_eq",
+      0.0
+    ],
+    [
+      "last_meta_eq",
+      0.0
+    ],
+    [
+      "dob_missing",
+      0.0
+    ],
+    [
+      "same_source",
+      0.0
+    ]
+  ],
+  "train_meta": {
+    "train_pairs": 1376816,
+    "train_pos": 86051,
+    "train_neg": 1290765,
+    "seed": 42,
+    "calibrated_on": "dev",
+    "threshold_tuned_on": "dev (grouped pairwise F1, components only)"
+  },
+  "seconds": 84.1
+}

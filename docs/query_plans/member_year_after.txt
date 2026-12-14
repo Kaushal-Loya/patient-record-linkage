@@ -1,0 +1,7 @@
+Index Scan using idx_sr_member_year on source_record (actual time=0.042..0.044 rows=2 loops=1)
+  Index Cond: ((member_suffix = '4048'::bpchar) AND (birth_year = '1991'::smallint))
+  Buffers: shared hit=2 read=3
+Planning:
+  Buffers: shared hit=74
+Planning Time: 0.272 ms
+Execution Time: 0.060 ms
