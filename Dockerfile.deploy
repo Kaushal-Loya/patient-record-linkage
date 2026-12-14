@@ -1,0 +1,19 @@
+# Image for the hosted demo (Render). Same app as ./Dockerfile, plus a baked demo dataset
+# (dev split of the seeded data) and the committed model; start-up loads and links it once.
+FROM python:3.12-slim
+# LightGBM needs the OpenMP runtime, which the slim image does not ship.
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir uv==0.11.32
+WORKDIR /app
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PATH="/app/.venv/bin:$PATH" \
+    MODEL_DIR=/app/models SEED=42 N_RECORDS=200000
+COPY pyproject.toml uv.lock .python-version README.md ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY src ./src
+COPY sql ./sql
+COPY models ./models
+RUN uv sync --frozen --no-dev
+RUN python -m prl.deploy build-data
+EXPOSE 8000
+CMD ["python", "-m", "prl.deploy"]

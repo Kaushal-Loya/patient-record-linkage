@@ -6,8 +6,10 @@ data/raw/
 data/interim/
 data/*.parquet
 models/*.joblib
+!models/pair_model.joblib
 .pytest_cache/
 .ruff_cache/
 pgdata/
 data/splits/split.parquet
 data/late/
+data/demo/

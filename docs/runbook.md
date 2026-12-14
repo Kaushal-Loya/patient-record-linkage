@@ -64,6 +64,24 @@ puts data and the model in `ci-data/` and `ci-models/`, so it never touches comm
 It takes about 3 minutes (most of that is installing). To reproduce it locally, run the same
 commands with the same environment variables against an empty database.
 
+## Hosted demo (Render)
+
+[Dockerfile.deploy](../Dockerfile.deploy) builds the hosted image:
+
+- **At build time** it runs `python -m prl.deploy build-data`. That generates the seeded 200k
+  dataset (about 450 MB of RAM), splits it, and keeps only the **dev split** (19,684 records) in
+  `data/demo/`.
+- **At start-up** `python -m prl.deploy` migrates the database. If `source_record` is empty,
+  it loads the demo records and links them with the committed model, `models/pair_model.joblib`,
+  which is the model behind the README numbers. This takes about 17 s. It then starts uvicorn
+  on `$PORT`. After that, the process uses about 250 MB.
+- **Configuration:** `DATABASE_URL` is the only setting it needs. `/version` reads the commit
+  from `RENDER_GIT_COMMIT`.
+- **Restarts:** the database already holds data, so start-up skips loading and only migrates.
+
+To run the same thing locally:
+`DATABASE_URL=... python -m prl.deploy build-data && python -m prl.deploy`.
+
 ## Changing things safely
 
 - **New source:** add one adapter function and its `ADAPTERS` entry in `adapters.py`, then

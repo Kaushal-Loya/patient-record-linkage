@@ -20,7 +20,8 @@ class Settings:
     data_dir: Path = Path(os.getenv("DATA_DIR", str(ROOT / "data")))
     model_dir: Path = Path(os.getenv("MODEL_DIR", str(ROOT / "models")))
     database_url: str = os.getenv("DATABASE_URL", "postgresql://prl:prl@localhost:5432/prl")
-    git_sha: str = os.getenv("GIT_SHA", "unknown")
+    # GIT_SHA is set by our Docker builds; Render sets RENDER_GIT_COMMIT on its own.
+    git_sha: str = os.getenv("GIT_SHA") or os.getenv("RENDER_GIT_COMMIT") or "unknown"
 
 
 settings = Settings()
