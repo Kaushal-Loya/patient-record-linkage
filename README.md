@@ -55,8 +55,10 @@ once, by the commit "Run the sealed test set once and commit predictions".
   benchmark).
 
 Full reports: [reports/level1_dev.json](reports/level1_dev.json),
-[reports/level2_dev.json](reports/level2_dev.json), [reports/test.json](reports/test.json).
-Analysis: [docs/evaluation.md](docs/evaluation.md).
+[reports/level2_dev.json](reports/level2_dev.json), [reports/test.json](reports/test.json),
+[reports/robustness.json](reports/robustness.json),
+[reports/error_analysis_dev.json](reports/error_analysis_dev.json).
+Analysis: [docs/evaluation.md](docs/evaluation.md), [docs/error-analysis.md](docs/error-analysis.md).
 
 **CI** ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs on every push. It runs
 ruff and the tests, then the whole pipeline end to end on a 20k-record dataset against a
@@ -114,6 +116,7 @@ make up                  # install, start Postgres, migrate, generate data, spli
 make test                # unit tests + API smoke test (database tests run once data is linked)
 make score               # re-score the committed predictions against regenerated truth
 make evaluate            # dev metrics, error slices and ablation (about 6 minutes)
+make error-analysis      # sample dev errors, cause taxonomy, stratified F1 -> docs/error-analysis.md
 make review-dev          # review-queue size on dev and what review could fix
 make late-batch          # generate a 4k late batch, link it incrementally, compare to a rerun
 make explain             # EXPLAIN ANALYZE before/after indexes -> docs/query_plans/
@@ -169,12 +172,13 @@ Rationale, and why there is no partitioning, are in
 
 ```
 src/prl/            generate, split, adapters, normalize, blocking, features, rules, model,
-                    grouping, evaluate, pipeline (CLI), db, score, api/
+                    grouping, evaluate, robustness, error_analysis, pipeline (CLI), db, score, api/
 sql/migrations/     numbered schema and index migrations
 data/splits/        sealed test IDs + manifest (committed); raw data is git-ignored
 predictions/        test_predictions.csv: one entity_id per sealed test record
 reports/            JSON outputs of each pipeline stage
-docs/               architecture, data model, API, evaluation, runbook, limitations, query plans
+docs/               architecture, data model, API, evaluation, error-analysis, runbook, limitations,
+                    query plans
 tests/              unit tests (normalisation, blocking, features, rules, grouping) + API smoke
 ```
 
@@ -195,5 +199,7 @@ These are summarised here and covered in full in [docs/limitations.md](docs/limi
   documentation (with Claude Code; see [AI_USAGE.md](AI_USAGE.md)).
 - **Adithya R:** Unseen-noise robustness extension (`--unseen-noise`, generator-only nicknames,
   OCR/surname/flat/initial corruptions), per-noise robustness evaluation (`prl.robustness` and
-  `reports/robustness.json`), robustness docs and tests (with Antigravity; see
-  [AI_USAGE.md](AI_USAGE.md)).
+  `reports/robustness.json`), dev error-analysis module (`prl.error_analysis`,
+  `make error-analysis`, `reports/error_analysis_dev.json`, and
+  [docs/error-analysis.md](docs/error-analysis.md)), plus docs and unit tests (with Antigravity;
+  see [AI_USAGE.md](AI_USAGE.md)).

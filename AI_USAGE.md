@@ -11,8 +11,9 @@
   `reports/*.json` and `docs/query_plans/`.
 - **Antigravity** (Adithya R) was used to implement the `--unseen-noise` robustness generator
   variants (`prl.generate`), the standalone per-noise-type evaluation module (`prl.robustness`),
-  unit tests (`tests/test_robustness.py`), and the corresponding updates to `DATA.md` and
-  `docs/evaluation.md`.
+  the dev error-analysis tool and stratified F1 breakdown (`prl.error_analysis`,
+  `docs/error-analysis.md`), unit tests (`tests/test_robustness.py`,
+  `tests/test_error_analysis.py`), and updates to `DATA.md` and `docs/evaluation.md`.
 
 ## Places where the agent was wrong, and how it was caught
 
@@ -57,3 +58,7 @@ Smaller slips caught in review:
   `blocking_report` even though `link(..., keep_features=True)` already returns the `k_*`
   indicator columns. *Caught in review* and simplified to reuse `feats`, cutting robustness run
   time cleanly.
+- Initial draft of `prl.error_analysis.format_markdown_report` interpolated static dev recall numbers
+  in the `missing_fields` summary sentence, which would stale on other splits or regenerated
+  datasets. *Caught in review* and switched to reading all table notes dynamically from the
+  computed `report` slices.
