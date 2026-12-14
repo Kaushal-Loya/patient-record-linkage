@@ -42,6 +42,10 @@ Smaller slips caught in review:
   name. That made only 130 of 200 dev records look like they found themselves. Re-running with
   the record's real fields gave 200 of 200. The API was right and the harness was wrong. We
   learned to check the measurement before blaming the system.
+- The first Dockerfile used `python:3.12-slim` without the OpenMP runtime, so the API
+  container crashed on start (`libgomp.so.1: cannot open shared object file`), even though
+  everything worked outside Docker. *Caught by* the fresh-clone test of `make up`, which
+  starts the container and calls `/health`. *Fix:* install `libgomp1` in the image.
 - Error analysis showed that most twin false merges come from twins given the same first name
   by the generator. That is a generator flaw the agent introduced and did not foresee. It is
   documented in docs/limitations.md instead of being fixed after the test run.
