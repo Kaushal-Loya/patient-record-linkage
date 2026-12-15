@@ -188,7 +188,3 @@ These are summarised here and covered in full in [docs/limitations.md](docs/limi
 - A missing DOB is the weakest case: 6.6% of true pairs that involve one are missed on test.
 - Twins with similar first names are the main source of false merges.
 
-## Who built what
-
-Kaushal Loya (solo) built this with Claude Code as the coding agent. See
-[AI_USAGE.md](AI_USAGE.md).
