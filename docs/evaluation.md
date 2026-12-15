@@ -263,6 +263,26 @@ Two real failure mechanisms show up directly in the numbers:
   (`initial_only_first`, `0.9810` F1) are absorbed well by existing address-token similarity and
   initial features.
 
+## Grouping comparison (`min_cut` vs `avg_linkage`)
+
+We added `method="avg_linkage"` to [src/prl/grouping.py](../src/prl/grouping.py) (agglomerative
+average-linkage clustering per candidate component, counting unblocked pairs as `0.0`, capped at
+`max_cluster_size=8`, and enforcing pairwise twin/gender vetoes) and ran both methods over the exact
+same `99,287` scored dev candidate pairs (`make grouping-comparison`,
+[reports/grouping_comparison.json](../reports/grouping_comparison.json)):
+
+| Method | Precision | Recall | F1 | Twin / HH false merges | Largest cluster | Grouping time |
+|---|---|---|---|---|---|---|
+| `min_cut` (**default**) | 0.9981 | **0.9874** | **0.9927** | 21 / 23 | 5 | 0.657 s |
+| `avg_linkage` (`max=8`, veto, unblocked=0) | **0.9989** | 0.9698 | 0.9841 | **13 / 13** | 5 | **0.500 s** |
+
+**Outcome — keep `min_cut` as default:** `avg_linkage` improves precision (`+0.0008`), reduces
+household false merges from `23` to `13`, and runs slightly faster because it skips on-demand
+rescoring (`53` pairs vetoed as suspected twins). However, treating unblocked pairs as `0.0` splits
+legitimate multi-record entities bridged across two blocking keys, dropping recall by `0.0176`
+(`-0.0086` F1). Both methods still produce `largest_cluster=5` when identical-name twin pairs share
+every field.
+
 ## What this does not show
 
 - Results on real data. The noise model is ours, so see [DATA.md](../DATA.md).

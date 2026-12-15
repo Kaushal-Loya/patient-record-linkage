@@ -6,7 +6,7 @@ GIT_SHA := $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
 export GIT_SHA
 RUN := uv run
 
-.PHONY: up env install db data prepare level1 train evaluate review-dev error-analysis late-batch predict-test score load link explain api test lint down clean
+.PHONY: up env install db data prepare level1 train evaluate review-dev error-analysis grouping-comparison late-batch predict-test score load link explain api test lint down clean
 
 up: env install db data prepare level1 train load link api   ## full run on a fresh clone
 
@@ -41,6 +41,9 @@ review-dev:             ## review-queue size on dev and what a reviewer could fi
 
 error-analysis:         ## sample dev errors, cause breakdown, stratified F1 -> docs/error-analysis.md
 	$(RUN) python -m prl.error_analysis
+
+grouping-comparison:    ## compare min_cut vs avg_linkage grouping on dev -> reports/grouping_comparison.json
+	$(RUN) python -m prl.grouping
 
 late-batch:             ## kickoff: generate a late batch, link it incrementally, evaluate
 	$(RUN) python -m prl.generate --late-batch 4000

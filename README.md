@@ -57,6 +57,7 @@ once, by the commit "Run the sealed test set once and commit predictions".
 Full reports: [reports/level1_dev.json](reports/level1_dev.json),
 [reports/level2_dev.json](reports/level2_dev.json), [reports/test.json](reports/test.json),
 [reports/robustness.json](reports/robustness.json),
+[reports/grouping_comparison.json](reports/grouping_comparison.json),
 [reports/error_analysis_dev.json](reports/error_analysis_dev.json).
 Analysis: [docs/evaluation.md](docs/evaluation.md), [docs/error-analysis.md](docs/error-analysis.md).
 
@@ -116,6 +117,7 @@ make up                  # install, start Postgres, migrate, generate data, spli
 make test                # unit tests + API smoke test (database tests run once data is linked)
 make score               # re-score the committed predictions against regenerated truth
 make evaluate            # dev metrics, error slices and ablation (about 6 minutes)
+make grouping-comparison # compare min_cut vs avg_linkage on dev -> reports/grouping_comparison.json
 make error-analysis      # sample dev errors, cause taxonomy, stratified F1 -> docs/error-analysis.md
 make review-dev          # review-queue size on dev and what review could fix
 make late-batch          # generate a 4k late batch, link it incrementally, compare to a rerun
@@ -198,8 +200,9 @@ These are summarised here and covered in full in [docs/limitations.md](docs/limi
   LightGBM matcher (`lgbm-v1`), min-cut grouping, late-batch pipeline, FastAPI service, and baseline
   documentation (with Claude Code; see [AI_USAGE.md](AI_USAGE.md)).
 - **Adithya R:** Unseen-noise robustness extension (`--unseen-noise`, generator-only nicknames,
-  OCR/surname/flat/initial corruptions), per-noise robustness evaluation (`prl.robustness` and
-  `reports/robustness.json`), dev error-analysis module (`prl.error_analysis`,
+  OCR/surname/flat/initial corruptions, `prl.robustness`, `reports/robustness.json`),
+  average-linkage grouping comparison (`avg_linkage` in `prl.grouping`, `make grouping-comparison`,
+  `reports/grouping_comparison.json`), dev error-analysis module (`prl.error_analysis`,
   `make error-analysis`, `reports/error_analysis_dev.json`, and
   [docs/error-analysis.md](docs/error-analysis.md)), plus docs and unit tests (with Antigravity;
   see [AI_USAGE.md](AI_USAGE.md)).

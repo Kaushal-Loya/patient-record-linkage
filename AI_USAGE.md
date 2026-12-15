@@ -11,9 +11,11 @@
   `reports/*.json` and `docs/query_plans/`.
 - **Antigravity** (Adithya R) was used to implement the `--unseen-noise` robustness generator
   variants (`prl.generate`), the standalone per-noise-type evaluation module (`prl.robustness`),
-  the dev error-analysis tool and stratified F1 breakdown (`prl.error_analysis`,
-  `docs/error-analysis.md`), unit tests (`tests/test_robustness.py`,
-  `tests/test_error_analysis.py`), and updates to `DATA.md` and `docs/evaluation.md`.
+  the average-linkage clustering option and comparison runner (`prl.grouping`,
+  `make grouping-comparison`), the dev error-analysis tool and stratified F1 breakdown
+  (`prl.error_analysis`, `docs/error-analysis.md`), unit tests (`tests/test_robustness.py`,
+  `tests/test_grouping.py`, `tests/test_error_analysis.py`), and updates to `DATA.md` and
+  `docs/evaluation.md`.
 
 ## Places where the agent was wrong, and how it was caught
 
@@ -62,3 +64,9 @@ Smaller slips caught in review:
   in the `missing_fields` summary sentence, which would stale on other splits or regenerated
   datasets. *Caught in review* and switched to reading all table notes dynamically from the
   computed `report` slices.
+- Our first prototype of the twin veto inside `prl.grouping` checked only exact DOB + unequal
+  `first_canon` + unequal `first_meta`. Measuring it on dev candidates caught **1,199** true
+  same-person typo/swapped pairs that shifted Metaphone codes (`Abhishek` -> `Abhishke`). Adding
+  the swapped-name guard, `member_suffix` agreement check, and `JaroWinkler < 0.70` /
+  `Levenshtein >= 3` threshold eliminated the typo false vetoes while cutting twin false merges from
+  21 to 13.
